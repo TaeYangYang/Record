@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: record
+
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:record;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: record
+    password:
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        format_sql: true
+        use_sql_comments: true
+        jdbc:
+          batch_size: 50
+          order_inserts: true
+          order_updates: true
+
+security:
+  jwt:
+    secret: record-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm
+    expiration: 86400000
+
+logging:
+  level:
+    org:
+      hibernate:
+        SQL: DEBUG
+        orm.jdbc.bind: TRACE
+    com.myrecord: DEBUG
