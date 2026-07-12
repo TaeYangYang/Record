@@ -1,7 +1,7 @@
 package com.myrecord.domain.user.dto
 
-data class LoginResponse(
-    val token: String,
+data class AuthResponse(
+    val accessToken: String,
     val username: String,
     val role: String
 )

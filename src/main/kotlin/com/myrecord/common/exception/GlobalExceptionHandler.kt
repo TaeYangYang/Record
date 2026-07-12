@@ -1,6 +1,8 @@
 package com.myrecord.common.exception
 
 import com.myrecord.common.response.ApiResponse
+import com.myrecord.security.InvalidRefreshTokenException
+import com.myrecord.security.RefreshTokenReuseException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.authentication.BadCredentialsException
@@ -13,6 +15,11 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException::class)
     fun handleBadCredentials(e: BadCredentialsException): ResponseEntity<ApiResponse<Nothing>> =
+        ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(ApiResponse.error(e.message ?: "인증 실패"))
+
+    @ExceptionHandler(InvalidRefreshTokenException::class, RefreshTokenReuseException::class)
+    fun handleInvalidRefreshToken(e: RuntimeException): ResponseEntity<ApiResponse<Nothing>> =
         ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiResponse.error(e.message ?: "인증 실패"))
 

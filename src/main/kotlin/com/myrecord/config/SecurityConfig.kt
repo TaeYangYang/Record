@@ -39,6 +39,8 @@ class SecurityConfig(
                 it.requestMatchers(
                     "/api/auth/login",
                     "/api/auth/signup",
+                    "/api/auth/refresh",
+                    "/api/auth/logout",
                     "/h2-console/**"
                 ).permitAll()
                 .anyRequest().authenticated()

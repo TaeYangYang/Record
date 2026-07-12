@@ -3,20 +3,36 @@ import { ref, computed } from 'vue'
 import { authApi } from '@/api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref<string | null>(localStorage.getItem('token'))
+  // accessToken은 짧은 수명(15분)의 JWT라 localStorage에 두지 않고 메모리에만 보관한다.
+  // 새로고침/재방문 시에는 HttpOnly 리프레시 쿠키로 restoreSession()이 조용히 복원한다.
+  const accessToken = ref<string | null>(null)
   const username = ref<string | null>(localStorage.getItem('username'))
   const role = ref<string | null>(localStorage.getItem('role'))
+  const initialized = ref(false)
 
-  const isLoggedIn = computed(() => !!token.value)
+  let refreshInFlight: Promise<string> | null = null
+
+  const isLoggedIn = computed(() => !!accessToken.value)
+
+  function setSession(data: { accessToken: string; username: string; role: string }) {
+    accessToken.value = data.accessToken
+    username.value = data.username
+    role.value = data.role
+    localStorage.setItem('username', data.username)
+    localStorage.setItem('role', data.role)
+  }
+
+  function clearSession() {
+    accessToken.value = null
+    username.value = null
+    role.value = null
+    localStorage.removeItem('username')
+    localStorage.removeItem('role')
+  }
 
   async function login(reqUsername: string, password: string, rememberUsername: boolean) {
     const data = await authApi.login(reqUsername, password)
-    token.value = data.token
-    username.value = data.username
-    role.value = data.role
-    localStorage.setItem('token', data.token)
-    localStorage.setItem('username', data.username)
-    localStorage.setItem('role', data.role)
+    setSession(data)
     if (rememberUsername) {
       localStorage.setItem('savedUsername', reqUsername)
     } else {
@@ -24,18 +40,66 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function logout() {
-    token.value = null
-    username.value = null
-    role.value = null
-    localStorage.removeItem('token')
-    localStorage.removeItem('username')
-    localStorage.removeItem('role')
+  async function signup(reqUsername: string, password: string, email?: string) {
+    const data = await authApi.signup(reqUsername, password, email)
+    setSession(data)
+  }
+
+  async function logout() {
+    try {
+      await authApi.logout()
+    } finally {
+      clearSession()
+    }
+  }
+
+  // 동시에 여러 401이 발생해도 refresh 호출은 한 번만 나가도록 in-flight 프라미스를 공유한다(RTR은 토큰당 1회만 회전 가능).
+  function refreshAccessToken(): Promise<string> {
+    if (!refreshInFlight) {
+      refreshInFlight = authApi
+        .refresh()
+        .then((data) => {
+          setSession(data)
+          return data.accessToken
+        })
+        .catch((err) => {
+          clearSession()
+          throw err
+        })
+        .finally(() => {
+          refreshInFlight = null
+        })
+    }
+    return refreshInFlight
+  }
+
+  async function restoreSession() {
+    if (initialized.value) return
+    try {
+      await refreshAccessToken()
+    } catch {
+      // 로그인되어 있지 않음 - 로그인 페이지로 보내는 처리는 라우터 가드가 담당
+    } finally {
+      initialized.value = true
+    }
   }
 
   function getSavedUsername(): string {
     return localStorage.getItem('savedUsername') ?? ''
   }
 
-  return { token, username, role, isLoggedIn, login, logout, getSavedUsername }
+  return {
+    accessToken,
+    username,
+    role,
+    isLoggedIn,
+    initialized,
+    login,
+    signup,
+    logout,
+    clearSession,
+    refreshAccessToken,
+    restoreSession,
+    getSavedUsername
+  }
 })

@@ -9,7 +9,7 @@ class JwtTokenProviderTest {
 
     private val provider = JwtTokenProvider(
         secret = "test-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm-xx",
-        expiration = 3600000L
+        accessTokenExpiration = 3600000L
     )
 
     @Test

@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 @Component
 class JwtTokenProvider(
     @Value("\${security.jwt.secret}") private val secret: String,
-    @Value("\${security.jwt.expiration}") private val expiration: Long
+    @Value("\${security.jwt.access-token-expiration}") private val accessTokenExpiration: Long
 ) {
     private val key: SecretKey by lazy {
         Keys.hmacShaKeyFor(secret.toByteArray())
@@ -22,7 +22,7 @@ class JwtTokenProvider(
         return Jwts.builder()
             .subject(username)
             .issuedAt(now)
-            .expiration(Date(now.time + expiration))
+            .expiration(Date(now.time + accessTokenExpiration))
             .signWith(key)
             .compact()
     }

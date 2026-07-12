@@ -27,6 +27,7 @@
 
 - DB
   - H2 DB (In-Memory)
+  - Redis — 리프레시 토큰(RTR) 저장소
 
 - 빌드
   - Backend : Gradle 9.5.1 (Wrapper)
@@ -40,6 +41,12 @@
 ### 빌드 및 실행
 
 > 백엔드 빌드/실행에는 **JDK 21 이상**이 필요 (`JAVA_HOME`을 JDK 21로 지정)
+> 리프레시 토큰을 Redis에 저장하므로 로컬에서 백엔드를 띄우려면 Redis가 먼저 떠 있어야 함(`localhost:6379`, 환경변수 `REDIS_HOST`/`REDIS_PORT`로 변경 가능)
+
+- Redis (최초 1회, 이후 계속 떠 있으면 됨)
+```
+$ docker run -d --name record-redis -p 6379:6379 redis:7-alpine
+```
 
 - 백엔드
 ```
@@ -80,8 +87,10 @@ $ npm run dev
 ## 핵심 설계 및 해결 전략
 
 ### 인증 / 보안
-- **JWT 기반 Stateless 인증** — 서버가 세션 상태를 갖지 않아 다중 인스턴스 환경에 유리
-- `JwtAuthenticationFilter`에서 토큰을 검증하고 `SecurityContext`에 인증 정보를 주입
+- **JWT 기반 Stateless 인증** — Access Token(15분)은 서버가 세션 상태를 갖지 않아 다중 인스턴스 환경에 유리
+- **Refresh Token Rotation(RTR)** — Refresh Token(14일)은 Redis에 저장, 매 refresh마다 회전(재발급)하고 기존 토큰은 즉시 폐기. 이미 폐기된 토큰이 재사용되면 탈취로 간주해 해당 사용자의 나머지 활성 토큰도 모두 폐기(`RefreshTokenService`)
+- Refresh Token은 `HttpOnly`+`SameSite=Lax` 쿠키로만 전달(JS에서 접근 불가), Access Token은 응답 바디로 전달해 프론트 메모리에만 보관
+- `JwtAuthenticationFilter`에서 Access Token을 검증하고 `SecurityContext`에 인증 정보를 주입
 - 비밀번호는 `BCryptPasswordEncoder`로 단방향 암호화
 
 ### 도메인 구조
@@ -115,7 +124,7 @@ RECORD
 ├─ src/main/kotlin/com/myrecord
 │  ├─ common          # BaseEntity, 공통 응답, 예외 처리
 │  ├─ config          # Security, Web(CORS), QueryDSL 설정
-│  ├─ security        # JWT 토큰/필터
+│  ├─ security        # JWT 토큰/필터, RefreshTokenService(Redis 기반 RTR)
 │  └─ domain
 │     ├─ user         # 회원가입 · 로그인
 │     └─ memo         # 메모 · 진행상태 (controller / service / repository / dto / entity)

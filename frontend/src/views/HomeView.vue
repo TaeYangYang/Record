@@ -173,8 +173,8 @@ async function submitProgress(memo: Memo) {
   }
 }
 
-function handleLogout() {
-  authStore.logout()
+async function handleLogout() {
+  await authStore.logout()
   router.push({ name: 'login' })
 }
 
@@ -366,7 +366,7 @@ onMounted(loadAll)
               <input
                 v-model="progressText"
                 type="text"
-                placeholder="진행 상황을 기록해 (예: 초안 작성 완료)"
+                placeholder="진행 상황을 기록해주세요 (예: 초안 작성 완료)"
                 maxlength="1000"
                 class="flex-1 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
                 @keyup.enter="submitProgress(memo)"

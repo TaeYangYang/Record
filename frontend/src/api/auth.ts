@@ -1,7 +1,7 @@
 import api from './index'
 
-interface LoginResponse {
-  token: string
+interface AuthResponse {
+  accessToken: string
   username: string
   role: string
 }
@@ -13,22 +13,27 @@ interface ApiResponse<T> {
 }
 
 export const authApi = {
-  async login(username: string, password: string): Promise<LoginResponse> {
-    const response = await api.post<ApiResponse<LoginResponse>>('/auth/login', { username, password })
+  async login(username: string, password: string): Promise<AuthResponse> {
+    const response = await api.post<ApiResponse<AuthResponse>>('/auth/login', { username, password })
     return response.data.data!
+  },
+
+  async signup(username: string, password: string, email?: string): Promise<AuthResponse> {
+    const response = await api.post<ApiResponse<AuthResponse>>('/auth/signup', { username, password, email })
+    return response.data.data!
+  },
+
+  async refresh(): Promise<AuthResponse> {
+    const response = await api.post<ApiResponse<AuthResponse>>('/auth/refresh')
+    return response.data.data!
+  },
+
+  async logout(): Promise<void> {
+    await api.post('/auth/logout')
   },
 
   async me(): Promise<{ id: number; username: string; role: string }> {
     const response = await api.get<ApiResponse<{ id: number; username: string; role: string }>>('/auth/me')
-    return response.data.data!
-  },
-
-  async signup(username: string, password: string, email?: string): Promise<{ id: number; username: string }> {
-    const response = await api.post<ApiResponse<{ id: number; username: string }>>('/auth/signup', {
-      username,
-      password,
-      email
-    })
     return response.data.data!
   }
 }
