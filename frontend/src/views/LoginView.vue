@@ -22,7 +22,7 @@ onMounted(() => {
 
 async function handleLogin() {
   if (!username.value || !password.value) {
-    errorMessage.value = '아이디와 비밀번호를 입력해'
+    errorMessage.value = '아이디와 비밀번호를 입력해주세요'
     return
   }
   loading.value = true
@@ -49,7 +49,7 @@ async function handleLogin() {
             id="username"
             v-model="username"
             type="text"
-            placeholder="아이디를 입력해"
+            placeholder="아이디를 입력해주세요"
             autocomplete="username"
             class="rounded border border-gray-300 px-3 py-2.5 text-base transition-colors focus:border-blue-400 focus:outline-none"
           />
@@ -60,7 +60,7 @@ async function handleLogin() {
             id="password"
             v-model="password"
             type="password"
-            placeholder="비밀번호를 입력해"
+            placeholder="비밀번호를 입력해주세요"
             autocomplete="current-password"
             class="rounded border border-gray-300 px-3 py-2.5 text-base transition-colors focus:border-blue-400 focus:outline-none"
           />

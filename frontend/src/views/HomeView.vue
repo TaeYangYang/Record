@@ -100,7 +100,7 @@ function closeForm() {
 
 async function submitForm() {
   if (!form.title.trim()) {
-    errorMessage.value = '제목을 입력해'
+    errorMessage.value = '제목을 입력해주세요'
     return
   }
   saving.value = true
@@ -288,7 +288,7 @@ onMounted(loadAll)
           <textarea
             v-model="form.content"
             rows="4"
-            placeholder="내용을 입력해"
+            placeholder="내용을 입력해주세요"
             class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
           ></textarea>
         </div>
@@ -319,7 +319,7 @@ onMounted(loadAll)
       <section class="flex flex-col gap-3">
         <p v-if="loading" class="py-8 text-center text-gray-400">불러오는 중...</p>
         <p v-else-if="memos.length === 0" class="py-8 text-center text-gray-400">
-          메모 없음. 새 메모를 추가해봐
+          메모 없음. 새 메모를 추가해주세요
         </p>
         <article
           v-for="memo in memos"
