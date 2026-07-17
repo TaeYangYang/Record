@@ -23,7 +23,13 @@ const keyword = ref('')
 
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
-const form = reactive({ title: '', content: '', status: 'TODO' as MemoStatus })
+const form = reactive({
+  title: '',
+  content: '',
+  status: 'TODO' as MemoStatus,
+  startDate: '' as string,
+  endDate: '' as string
+})
 const saving = ref(false)
 
 // 진행 기록 (타임라인)
@@ -41,6 +47,11 @@ function formatDate(iso: string): string {
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function formatDateRange(memo: Memo): string {
+  if (!memo.startDate && !memo.endDate) return ''
+  return `${memo.startDate ?? '?'} ~ ${memo.endDate ?? '?'}`
 }
 
 function badgeClass(status: MemoStatus): string {
@@ -82,6 +93,8 @@ function openCreate() {
   form.title = ''
   form.content = ''
   form.status = 'TODO'
+  form.startDate = ''
+  form.endDate = ''
   showForm.value = true
 }
 
@@ -90,6 +103,8 @@ function openEdit(memo: Memo) {
   form.title = memo.title
   form.content = memo.content ?? ''
   form.status = memo.status
+  form.startDate = memo.startDate ?? ''
+  form.endDate = memo.endDate ?? ''
   showForm.value = true
 }
 
@@ -103,10 +118,20 @@ async function submitForm() {
     errorMessage.value = '제목을 입력해주세요'
     return
   }
+  if (form.startDate && form.endDate && form.startDate > form.endDate) {
+    errorMessage.value = '종료일은 시작일보다 빠를 수 없어요'
+    return
+  }
   saving.value = true
   errorMessage.value = ''
   try {
-    const payload = { title: form.title.trim(), content: form.content, status: form.status }
+    const payload = {
+      title: form.title.trim(),
+      content: form.content,
+      status: form.status,
+      startDate: form.startDate || null,
+      endDate: form.endDate || null
+    }
     if (editingId.value === null) {
       await memoApi.create(payload)
     } else {
@@ -303,6 +328,25 @@ onMounted(loadAll)
             </option>
           </select>
         </div>
+        <div class="mb-3.5 flex gap-3">
+          <div class="flex flex-1 flex-col gap-1">
+            <label class="text-xs font-medium text-gray-600">시작일 (선택)</label>
+            <input
+              v-model="form.startDate"
+              type="date"
+              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            />
+          </div>
+          <div class="flex flex-1 flex-col gap-1">
+            <label class="text-xs font-medium text-gray-600">종료일 (선택)</label>
+            <input
+              v-model="form.endDate"
+              type="date"
+              :min="form.startDate || undefined"
+              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            />
+          </div>
+        </div>
         <div class="flex justify-end gap-2">
           <button class="rounded bg-gray-100 px-4 py-2 text-gray-600" @click="closeForm">취소</button>
           <button
@@ -336,6 +380,9 @@ onMounted(loadAll)
             </h3>
           </div>
           <p v-if="memo.content" class="mb-3 whitespace-pre-wrap text-sm text-gray-600">{{ memo.content }}</p>
+          <p v-if="formatDateRange(memo)" class="mb-2 text-[0.78rem] text-gray-500">
+            {{ formatDateRange(memo) }}
+          </p>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-[0.78rem] text-gray-400">{{ formatDate(memo.updatedAt) }}</span>
             <div class="flex items-center gap-1.5">

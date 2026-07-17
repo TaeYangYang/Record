@@ -2,6 +2,7 @@ package com.myrecord.domain.memo.dto
 
 import com.myrecord.domain.memo.Memo
 import com.myrecord.domain.memo.MemoStatus
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 data class MemoResponse(
@@ -10,6 +11,8 @@ data class MemoResponse(
     val content: String?,
     val status: MemoStatus,
     val statusLabel: String,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime
 ) {
@@ -20,6 +23,8 @@ data class MemoResponse(
             content = memo.content,
             status = memo.status,
             statusLabel = memo.status.label,
+            startDate = memo.startDate,
+            endDate = memo.endDate,
             createdAt = memo.createdAt,
             updatedAt = memo.updatedAt
         )

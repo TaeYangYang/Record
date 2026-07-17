@@ -8,6 +8,8 @@ export interface Memo {
   content: string | null
   status: MemoStatus
   statusLabel: string
+  startDate: string | null
+  endDate: string | null
   createdAt: string
   updatedAt: string
 }
@@ -29,6 +31,8 @@ export interface MemoPayload {
   title: string
   content: string
   status: MemoStatus
+  startDate: string | null
+  endDate: string | null
 }
 
 interface ApiResponse<T> {

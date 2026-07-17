@@ -3,6 +3,7 @@ package com.myrecord.domain.memo
 import com.myrecord.common.BaseEntity
 import com.myrecord.domain.user.User
 import jakarta.persistence.*
+import java.time.LocalDate
 
 @Entity
 @Table(name = "memos")
@@ -17,6 +18,12 @@ class Memo(
     @Column(nullable = false, length = 20)
     var status: MemoStatus = MemoStatus.TODO,
 
+    @Column
+    var startDate: LocalDate? = null,
+
+    @Column
+    var endDate: LocalDate? = null,
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     val user: User
@@ -26,10 +33,12 @@ class Memo(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0
 
-    fun update(title: String, content: String?, status: MemoStatus) {
+    fun update(title: String, content: String?, status: MemoStatus, startDate: LocalDate?, endDate: LocalDate?) {
         this.title = title
         this.content = content
         this.status = status
+        this.startDate = startDate
+        this.endDate = endDate
     }
 
     fun changeStatus(status: MemoStatus) {

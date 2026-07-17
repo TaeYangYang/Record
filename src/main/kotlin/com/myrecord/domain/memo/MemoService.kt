@@ -38,6 +38,8 @@ class MemoService(
                 title = request.title,
                 content = request.content,
                 status = request.status,
+                startDate = request.startDate,
+                endDate = request.endDate,
                 user = user
             )
         )
@@ -47,7 +49,7 @@ class MemoService(
     @Transactional
     fun update(user: User, id: Long, request: MemoUpdateRequest): MemoResponse {
         val memo = findOwnedMemo(user, id)
-        memo.update(request.title, request.content, request.status)
+        memo.update(request.title, request.content, request.status, request.startDate, request.endDate)
         return MemoResponse.from(memo)
     }
 
