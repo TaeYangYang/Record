@@ -34,7 +34,7 @@ spring:
 
 security:
   jwt:
-    secret: record-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm
+    secret: ${JWT_SECRET:record-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
     access-token-expiration: 900000        # 15분
     refresh-token-expiration: 1209600000   # 14일
     cookie-secure: false

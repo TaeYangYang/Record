@@ -9,6 +9,7 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET}
     volumes:
       - record-data:/data
     depends_on:
