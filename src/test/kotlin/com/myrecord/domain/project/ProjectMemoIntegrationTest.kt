@@ -1,0 +1,261 @@
+package com.myrecord.domain.project
+
+import com.myrecord.domain.user.dto.SignupRequest
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import redis.embedded.RedisServer
+import tools.jackson.databind.ObjectMapper
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ProjectMemoIntegrationTest {
+
+    companion object {
+        private const val REDIS_PORT = 16401
+        private lateinit var redisServer: RedisServer
+
+        @JvmStatic
+        @BeforeAll
+        fun startRedis() {
+            redisServer = RedisServer(REDIS_PORT)
+            redisServer.start()
+        }
+
+        @JvmStatic
+        @AfterAll
+        fun stopRedis() {
+            redisServer.stop()
+        }
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun redisProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.data.redis.host") { "localhost" }
+            registry.add("spring.data.redis.port") { REDIS_PORT }
+        }
+    }
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
+
+    private fun signup(username: String): String {
+        val result = mockMvc.post("/api/auth/signup") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(SignupRequest(username, "password123", "$username@example.com"))
+        }.andExpect { status { isOk() } }.andReturn()
+        return objectMapper.readTree(result.response.contentAsString).at("/data/accessToken").asText()
+    }
+
+    private fun createProject(token: String, name: String, color: String? = "#3b82f6"): Long {
+        val result = mockMvc.post("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("name" to name, "color" to color))
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.name") { value(name) }
+        }.andReturn()
+        return objectMapper.readTree(result.response.contentAsString).at("/data/id").asLong()
+    }
+
+    private fun createMemo(token: String, title: String, projectId: Long?): Long {
+        val body = mutableMapOf<String, Any?>("title" to title, "content" to "내용", "status" to "TODO")
+        if (projectId != null) body["projectId"] = projectId
+        val result = mockMvc.post("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(body)
+        }.andExpect { status { isOk() } }.andReturn()
+        return objectMapper.readTree(result.response.contentAsString).at("/data/id").asLong()
+    }
+
+    @Test
+    fun `프로젝트 CRUD 및 메모 배정 필터 삭제 후 미분류 유지 전체 흐름`() {
+        val token = signup("projflowuser")
+
+        // 1) 프로젝트 생성 + 목록 조회
+        val projectId = createProject(token, "업무", "#3B82F6")
+        mockMvc.get("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(1) }
+            jsonPath("$.data[0].id") { value(projectId) }
+            jsonPath("$.data[0].name") { value("업무") }
+            jsonPath("$.data[0].color") { value("#3b82f6") }
+        }
+
+        // 2) 같은 이름으로 중복 생성 시 400
+        mockMvc.post("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("name" to "업무"))
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.success") { value(false) }
+        }
+
+        // 3) 빈 이름 생성 시 400
+        mockMvc.post("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("name" to "  "))
+        }.andExpect { status { isBadRequest() } }
+
+        // 4) 프로젝트에 메모 생성 + 미분류 메모 생성
+        val projectMemoId = createMemo(token, "업무 메모", projectId)
+        val unassignedMemoId = createMemo(token, "미분류 메모", null)
+
+        // 5) 프로젝트 필터 조회
+        mockMvc.get("/api/memos?projectId=$projectId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(1) }
+            jsonPath("$.data[0].id") { value(projectMemoId) }
+            jsonPath("$.data[0].projectId") { value(projectId) }
+            jsonPath("$.data[0].projectName") { value("업무") }
+            jsonPath("$.data[0].projectColor") { value("#3b82f6") }
+        }
+
+        // 6) 미분류 필터 조회
+        mockMvc.get("/api/memos?unassigned=true") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(1) }
+            jsonPath("$.data[0].id") { value(unassignedMemoId) }
+            jsonPath("$.data[0].projectId") { doesNotExist() }
+        }
+
+        // 7) 전체 조회는 두 메모 모두
+        mockMvc.get("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.length()") { value(2) }
+        }
+
+        // 8) 프로젝트 이름/색상 수정 -> 메모 응답에도 반영
+        mockMvc.patch("/api/projects/$projectId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("name" to "업무2", "color" to "#ef4444"))
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.name") { value("업무2") }
+            jsonPath("$.data.color") { value("#ef4444") }
+        }
+        mockMvc.get("/api/memos/$projectMemoId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.projectName") { value("업무2") }
+            jsonPath("$.data.projectColor") { value("#ef4444") }
+        }
+
+        // 9) 수정 시 projectId를 null로 보내면 미분류로 변경, 다시 배정 가능
+        mockMvc.put("/api/memos/$projectMemoId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(
+                mapOf("title" to "업무 메모", "content" to "내용", "status" to "TODO", "projectId" to null)
+            )
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.projectId") { doesNotExist() }
+        }
+        mockMvc.get("/api/memos?unassigned=true") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data.length()") { value(2) } }
+
+        mockMvc.put("/api/memos/$projectMemoId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(
+                mapOf("title" to "업무 메모", "content" to "내용", "status" to "TODO", "projectId" to projectId)
+            )
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.projectId") { value(projectId) }
+            jsonPath("$.data.projectName") { value("업무2") }
+        }
+
+        // 10) 프로젝트 삭제 -> 메모는 남아 미분류로 이동
+        mockMvc.delete("/api/projects/$projectId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.success") { value(true) }
+        }
+        mockMvc.get("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data.length()") { value(0) } }
+
+        mockMvc.get("/api/memos/$projectMemoId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.title") { value("업무 메모") }
+            jsonPath("$.data.projectId") { doesNotExist() }
+            jsonPath("$.data.projectName") { doesNotExist() }
+        }
+        mockMvc.get("/api/memos?unassigned=true") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data.length()") { value(2) } }
+    }
+
+    @Test
+    fun `다른 사용자의 프로젝트는 수정하거나 삭제할 수 없고 메모에도 배정할 수 없음`() {
+        val ownerToken = signup("projowner")
+        val otherToken = signup("projother")
+        val projectId = createProject(ownerToken, "비밀 프로젝트", null)
+
+        mockMvc.patch("/api/projects/$projectId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $otherToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("name" to "탈취"))
+        }.andExpect { status { isNotFound() } }
+
+        mockMvc.delete("/api/projects/$projectId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $otherToken")
+        }.andExpect { status { isNotFound() } }
+
+        mockMvc.post("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $otherToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(
+                mapOf("title" to "남의 프로젝트", "status" to "TODO", "projectId" to projectId)
+            )
+        }.andExpect { status { isNotFound() } }
+
+        // 프로젝트 목록은 소유자별로 분리됨
+        mockMvc.get("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $otherToken")
+        }.andExpect { jsonPath("$.data.length()") { value(0) } }
+
+        mockMvc.get("/api/projects") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $ownerToken")
+        }.andExpect {
+            jsonPath("$.data.length()") { value(1) }
+            jsonPath("$.data[0].name") { value("비밀 프로젝트") }
+        }
+    }
+}

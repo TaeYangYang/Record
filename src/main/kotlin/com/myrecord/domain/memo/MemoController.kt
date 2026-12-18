@@ -22,9 +22,11 @@ class MemoController(private val memoService: MemoService) {
     fun list(
         @AuthenticationPrincipal user: User,
         @RequestParam(required = false) status: MemoStatus?,
-        @RequestParam(required = false) keyword: String?
+        @RequestParam(required = false) keyword: String?,
+        @RequestParam(required = false) projectId: Long?,
+        @RequestParam(required = false) unassigned: Boolean?
     ): ResponseEntity<ApiResponse<List<MemoResponse>>> =
-        ResponseEntity.ok(ApiResponse.ok(memoService.getMemos(user, status, keyword)))
+        ResponseEntity.ok(ApiResponse.ok(memoService.getMemos(user, status, keyword, projectId, unassigned)))
 
     @GetMapping("/summary")
     fun summary(@AuthenticationPrincipal user: User): ResponseEntity<ApiResponse<MemoSummaryResponse>> =

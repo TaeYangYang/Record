@@ -3,6 +3,9 @@ package com.myrecord.domain.memo
 import com.myrecord.domain.memo.dto.MemoCreateRequest
 import com.myrecord.domain.memo.dto.MemoProgressCreateRequest
 import com.myrecord.domain.memo.dto.MemoStatusUpdateRequest
+import com.myrecord.domain.memo.dto.MemoUpdateRequest
+import com.myrecord.domain.project.Project
+import com.myrecord.domain.project.ProjectRepository
 import com.myrecord.domain.user.User
 import io.mockk.every
 import io.mockk.mockk
@@ -11,14 +14,18 @@ import io.mockk.verify
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class MemoServiceTest {
 
     private val memoRepository: MemoRepository = mockk()
     private val memoProgressRepository: MemoProgressRepository = mockk()
-    private val memoService = MemoService(memoRepository, memoProgressRepository)
+    private val projectRepository: ProjectRepository = mockk()
+    private val memoService = MemoService(memoRepository, memoProgressRepository, projectRepository)
 
     private val user = User(username = "user", password = "encoded").apply { id = 1 }
+    private val project = Project(name = "업무", color = "#3b82f6", user = user).apply { id = 7 }
+    private val otherProject = Project(name = "개인", color = "#22c55e", user = user).apply { id = 8 }
 
     @Test
     fun `메모 생성 성공`() {
@@ -32,7 +39,94 @@ class MemoServiceTest {
         assertEquals(MemoStatus.TODO, result.status)
         assertEquals("할 일", result.statusLabel)
         assertEquals(user, saved.captured.user)
+        assertNull(result.projectId)
+        assertNull(result.projectName)
         verify(exactly = 1) { memoRepository.save(any()) }
+    }
+
+    @Test
+    fun `프로젝트를 지정해 메모 생성 성공`() {
+        val request = MemoCreateRequest(title = "업무 메모", projectId = 7)
+        val saved = slot<Memo>()
+        every { projectRepository.findByIdAndUserId(7, 1) } returns project
+        every { memoRepository.save(capture(saved)) } answers { saved.captured.apply { id = 10 } }
+
+        val result = memoService.create(user, request)
+
+        assertEquals(project, saved.captured.project)
+        assertEquals(7, result.projectId)
+        assertEquals("업무", result.projectName)
+        assertEquals("#3b82f6", result.projectColor)
+    }
+
+    @Test
+    fun `본인 소유가 아니거나 없는 프로젝트로 메모 생성 시 예외`() {
+        every { projectRepository.findByIdAndUserId(7, 1) } returns null
+
+        assertThrows<NoSuchElementException> {
+            memoService.create(user, MemoCreateRequest(title = "업무 메모", projectId = 7))
+        }
+        verify(exactly = 0) { memoRepository.save(any()) }
+    }
+
+    @Test
+    fun `메모 수정으로 프로젝트 재배정 성공`() {
+        val memo = Memo(title = "작업", content = null, status = MemoStatus.TODO, user = user, project = project)
+            .apply { id = 5 }
+        every { memoRepository.findByIdAndUserId(5, 1) } returns memo
+        every { projectRepository.findByIdAndUserId(8, 1) } returns otherProject
+
+        val result = memoService.update(
+            user,
+            5,
+            MemoUpdateRequest(title = "작업", status = MemoStatus.TODO, projectId = 8)
+        )
+
+        assertEquals(otherProject, memo.project)
+        assertEquals(8, result.projectId)
+        assertEquals("개인", result.projectName)
+    }
+
+    @Test
+    fun `메모 수정에서 projectId를 비우면 미분류로 변경`() {
+        val memo = Memo(title = "작업", content = null, status = MemoStatus.TODO, user = user, project = project)
+            .apply { id = 5 }
+        every { memoRepository.findByIdAndUserId(5, 1) } returns memo
+
+        val result = memoService.update(
+            user,
+            5,
+            MemoUpdateRequest(title = "작업", status = MemoStatus.TODO, projectId = null)
+        )
+
+        assertNull(memo.project)
+        assertNull(result.projectId)
+        assertNull(result.projectName)
+    }
+
+    @Test
+    fun `프로젝트 필터로 메모 목록 조회 시 조건이 전달됨`() {
+        val memo = Memo(title = "작업", content = null, status = MemoStatus.TODO, user = user, project = project)
+            .apply { id = 5 }
+        every { memoRepository.search(1, null, null, 7L, null) } returns listOf(memo)
+
+        val result = memoService.getMemos(user, null, null, projectId = 7L)
+
+        assertEquals(1, result.size)
+        assertEquals(7, result[0].projectId)
+        verify(exactly = 1) { memoRepository.search(1, null, null, 7L, null) }
+    }
+
+    @Test
+    fun `미분류 필터로 메모 목록 조회 시 조건이 전달됨`() {
+        val memo = Memo(title = "작업", content = null, status = MemoStatus.TODO, user = user).apply { id = 6 }
+        every { memoRepository.search(1, null, null, null, true) } returns listOf(memo)
+
+        val result = memoService.getMemos(user, null, null, unassigned = true)
+
+        assertEquals(1, result.size)
+        assertNull(result[0].projectId)
+        verify(exactly = 1) { memoRepository.search(1, null, null, null, true) }
     }
 
     @Test

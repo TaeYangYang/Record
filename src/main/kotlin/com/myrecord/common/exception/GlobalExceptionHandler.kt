@@ -3,6 +3,7 @@ package com.myrecord.common.exception
 import com.myrecord.common.response.ApiResponse
 import com.myrecord.security.InvalidRefreshTokenException
 import com.myrecord.security.RefreshTokenReuseException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.authentication.BadCredentialsException
@@ -39,4 +40,9 @@ class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(ApiResponse.error(message))
     }
+
+    @ExceptionHandler(DataIntegrityViolationException::class)
+    fun handleDataIntegrityViolation(e: DataIntegrityViolationException): ResponseEntity<ApiResponse<Nothing>> =
+        ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error("데이터 제약 조건에 위배되는 요청"))
 }

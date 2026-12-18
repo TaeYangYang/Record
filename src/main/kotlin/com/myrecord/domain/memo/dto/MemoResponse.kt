@@ -13,6 +13,9 @@ data class MemoResponse(
     val statusLabel: String,
     val startDate: LocalDate?,
     val endDate: LocalDate?,
+    val projectId: Long?,
+    val projectName: String?,
+    val projectColor: String?,
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime
 ) {
@@ -25,6 +28,9 @@ data class MemoResponse(
             statusLabel = memo.status.label,
             startDate = memo.startDate,
             endDate = memo.endDate,
+            projectId = memo.project?.id,
+            projectName = memo.project?.name,
+            projectColor = memo.project?.color,
             createdAt = memo.createdAt,
             updatedAt = memo.updatedAt
         )

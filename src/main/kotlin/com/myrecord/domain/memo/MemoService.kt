@@ -7,6 +7,8 @@ import com.myrecord.domain.memo.dto.MemoResponse
 import com.myrecord.domain.memo.dto.MemoStatusUpdateRequest
 import com.myrecord.domain.memo.dto.MemoSummaryResponse
 import com.myrecord.domain.memo.dto.MemoUpdateRequest
+import com.myrecord.domain.project.Project
+import com.myrecord.domain.project.ProjectRepository
 import com.myrecord.domain.user.User
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -15,10 +17,17 @@ import org.springframework.transaction.annotation.Transactional
 @Transactional(readOnly = true)
 class MemoService(
     private val memoRepository: MemoRepository,
-    private val memoProgressRepository: MemoProgressRepository
+    private val memoProgressRepository: MemoProgressRepository,
+    private val projectRepository: ProjectRepository
 ) {
-    fun getMemos(user: User, status: MemoStatus?, keyword: String?): List<MemoResponse> =
-        memoRepository.search(user.id, status, keyword).map(MemoResponse::from)
+    fun getMemos(
+        user: User,
+        status: MemoStatus?,
+        keyword: String?,
+        projectId: Long? = null,
+        unassigned: Boolean? = null
+    ): List<MemoResponse> =
+        memoRepository.search(user.id, status, keyword, projectId, unassigned).map(MemoResponse::from)
 
     fun getMemo(user: User, id: Long): MemoResponse =
         MemoResponse.from(findOwnedMemo(user, id))
@@ -40,7 +49,8 @@ class MemoService(
                 status = request.status,
                 startDate = request.startDate,
                 endDate = request.endDate,
-                user = user
+                user = user,
+                project = resolveProject(user, request.projectId)
             )
         )
         return MemoResponse.from(memo)
@@ -49,7 +59,14 @@ class MemoService(
     @Transactional
     fun update(user: User, id: Long, request: MemoUpdateRequest): MemoResponse {
         val memo = findOwnedMemo(user, id)
-        memo.update(request.title, request.content, request.status, request.startDate, request.endDate)
+        memo.update(
+            request.title,
+            request.content,
+            request.status,
+            request.startDate,
+            request.endDate,
+            resolveProject(user, request.projectId)
+        )
         return MemoResponse.from(memo)
     }
 
@@ -83,4 +100,10 @@ class MemoService(
     private fun findOwnedMemo(user: User, id: Long): Memo =
         memoRepository.findByIdAndUserId(id, user.id)
             ?: throw NoSuchElementException("메모를 찾을 수 없음")
+
+    private fun resolveProject(user: User, projectId: Long?): Project? =
+        projectId?.let {
+            projectRepository.findByIdAndUserId(it, user.id)
+                ?: throw NoSuchElementException("프로젝트를 찾을 수 없음")
+        }
 }

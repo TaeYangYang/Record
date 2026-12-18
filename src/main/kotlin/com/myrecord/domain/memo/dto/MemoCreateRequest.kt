@@ -10,5 +10,6 @@ data class MemoCreateRequest(
     val content: String? = null,
     val status: MemoStatus = MemoStatus.TODO,
     val startDate: LocalDate? = null,
-    val endDate: LocalDate? = null
+    val endDate: LocalDate? = null,
+    val projectId: Long? = null
 )

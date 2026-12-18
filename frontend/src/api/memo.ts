@@ -2,6 +2,9 @@ import api from './index'
 
 export type MemoStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
 
+// 프로젝트 필터: 프로젝트 id 또는 'unassigned'(미분류)
+export type MemoProjectFilter = number | 'unassigned'
+
 export interface Memo {
   id: number
   title: string
@@ -10,6 +13,9 @@ export interface Memo {
   statusLabel: string
   startDate: string | null
   endDate: string | null
+  projectId: number | null
+  projectName: string | null
+  projectColor: string | null
   createdAt: string
   updatedAt: string
 }
@@ -33,6 +39,7 @@ export interface MemoPayload {
   status: MemoStatus
   startDate: string | null
   endDate: string | null
+  projectId: number | null
 }
 
 interface ApiResponse<T> {
@@ -42,10 +49,16 @@ interface ApiResponse<T> {
 }
 
 export const memoApi = {
-  async list(status?: MemoStatus | '', keyword?: string): Promise<Memo[]> {
+  async list(
+    status?: MemoStatus | '',
+    keyword?: string,
+    project?: MemoProjectFilter
+  ): Promise<Memo[]> {
     const params: Record<string, string> = {}
     if (status) params.status = status
     if (keyword) params.keyword = keyword
+    if (typeof project === 'number') params.projectId = String(project)
+    else if (project === 'unassigned') params.unassigned = 'true'
     const res = await api.get<ApiResponse<Memo[]>>('/memos', { params })
     return res.data.data!
   },

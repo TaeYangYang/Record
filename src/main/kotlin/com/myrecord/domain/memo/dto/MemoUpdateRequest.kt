@@ -11,5 +11,6 @@ data class MemoUpdateRequest(
     val content: String? = null,
     @field:NotNull val status: MemoStatus,
     val startDate: LocalDate? = null,
-    val endDate: LocalDate? = null
+    val endDate: LocalDate? = null,
+    val projectId: Long? = null
 )

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress } from '@/api/memo'
+import { projectApi, type Project } from '@/api/project'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -13,6 +14,9 @@ const STATUS_OPTIONS: { value: MemoStatus; label: string }[] = [
   { value: 'DONE', label: '완료' }
 ]
 
+const PROJECT_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899']
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+
 const memos = ref<Memo[]>([])
 const summary = ref<MemoSummary>({ total: 0, todo: 0, inProgress: 0, done: 0 })
 const loading = ref(false)
@@ -21,6 +25,22 @@ const errorMessage = ref('')
 const filterStatus = ref<MemoStatus | ''>('')
 const keyword = ref('')
 
+// 프로젝트 (대분류)
+const projects = ref<Project[]>([])
+const projectFilter = ref<'all' | 'unassigned' | number>('all')
+const showProjectManager = ref(false)
+const newProject = reactive({ name: '', color: null as string | null })
+const projectSaving = ref(false)
+const projectEdits = reactive<Record<number, { name: string; color: string | null }>>({})
+const projectEditSaving = ref<number | null>(null)
+
+const projectRows = computed(() =>
+  projects.value.map((project) => ({
+    project,
+    draft: projectEdits[project.id] ?? { name: project.name, color: project.color }
+  }))
+)
+
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
 const form = reactive({
@@ -28,7 +48,8 @@ const form = reactive({
   content: '',
   status: 'TODO' as MemoStatus,
   startDate: '' as string,
-  endDate: '' as string
+  endDate: '' as string,
+  projectId: null as number | null
 })
 const saving = ref(false)
 
@@ -66,12 +87,48 @@ function cardBorderClass(status: MemoStatus): string {
   return 'border-l-gray-300'
 }
 
+function tintColor(color: string | null): string {
+  return color && HEX_COLOR.test(color) ? `${color}1f` : '#f3f4f6'
+}
+
+function dotColor(color: string | null): string {
+  return color && HEX_COLOR.test(color) ? color : '#9ca3af'
+}
+
+function togglePaletteColor(target: { color: string | null }, color: string) {
+  target.color = target.color === color ? null : color
+}
+
+function syncProjectEdits() {
+  const validIds = new Set(projects.value.map((p) => p.id))
+  for (const key of Object.keys(projectEdits)) {
+    if (!validIds.has(Number(key))) delete projectEdits[Number(key)]
+  }
+  for (const p of projects.value) {
+    projectEdits[p.id] = { name: p.name, color: p.color }
+  }
+}
+
+async function loadProjects() {
+  try {
+    projects.value = await projectApi.list()
+    syncProjectEdits()
+    // 삭제된 프로젝트가 현재 필터로 남아 있으면 전체로 되돌림
+    if (typeof projectFilter.value === 'number' && !projects.value.some((p) => p.id === projectFilter.value)) {
+      projectFilter.value = 'all'
+    }
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '프로젝트 목록을 불러오지 못함'
+  }
+}
+
 async function loadAll() {
   loading.value = true
   errorMessage.value = ''
   try {
+    const projectParam = projectFilter.value === 'all' ? undefined : projectFilter.value
     const [list, sum] = await Promise.all([
-      memoApi.list(filterStatus.value, keyword.value),
+      memoApi.list(filterStatus.value, keyword.value, projectParam),
       memoApi.summary()
     ])
     memos.value = list
@@ -88,6 +145,11 @@ function selectFilter(status: MemoStatus | '') {
   loadAll()
 }
 
+function selectProjectFilter(value: 'all' | 'unassigned' | number) {
+  projectFilter.value = value
+  loadAll()
+}
+
 function openCreate() {
   editingId.value = null
   form.title = ''
@@ -95,6 +157,8 @@ function openCreate() {
   form.status = 'TODO'
   form.startDate = ''
   form.endDate = ''
+  // 현재 선택된 프로젝트 필터가 있으면 그 프로젝트를 기본값으로, 아니면 미분류
+  form.projectId = typeof projectFilter.value === 'number' ? projectFilter.value : null
   showForm.value = true
 }
 
@@ -105,6 +169,7 @@ function openEdit(memo: Memo) {
   form.status = memo.status
   form.startDate = memo.startDate ?? ''
   form.endDate = memo.endDate ?? ''
+  form.projectId = memo.projectId
   showForm.value = true
 }
 
@@ -130,7 +195,8 @@ async function submitForm() {
       content: form.content,
       status: form.status,
       startDate: form.startDate || null,
-      endDate: form.endDate || null
+      endDate: form.endDate || null,
+      projectId: form.projectId
     }
     if (editingId.value === null) {
       await memoApi.create(payload)
@@ -163,6 +229,56 @@ async function removeMemo(memo: Memo) {
     await loadAll()
   } catch (e: any) {
     errorMessage.value = e.response?.data?.message ?? '삭제 실패'
+  }
+}
+
+async function createProject() {
+  if (!newProject.name.trim()) {
+    errorMessage.value = '프로젝트 이름을 입력해주세요'
+    return
+  }
+  projectSaving.value = true
+  errorMessage.value = ''
+  try {
+    await projectApi.create({ name: newProject.name.trim(), color: newProject.color })
+    newProject.name = ''
+    newProject.color = null
+    await loadProjects()
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '프로젝트 생성 실패'
+  } finally {
+    projectSaving.value = false
+  }
+}
+
+async function saveProject(project: Project, draft: { name: string; color: string | null }) {
+  if (!draft.name.trim()) {
+    errorMessage.value = '프로젝트 이름을 입력해주세요'
+    return
+  }
+  projectEditSaving.value = project.id
+  errorMessage.value = ''
+  try {
+    await projectApi.update(project.id, { name: draft.name.trim(), color: draft.color })
+    await loadProjects()
+    await loadAll()
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '프로젝트 수정 실패'
+  } finally {
+    projectEditSaving.value = null
+  }
+}
+
+async function removeProject(project: Project) {
+  if (!window.confirm(`"${project.name}" 프로젝트를 삭제할까요?\n이 프로젝트의 메모는 미분류로 이동합니다.`)) return
+  errorMessage.value = ''
+  try {
+    await projectApi.remove(project.id)
+    if (projectFilter.value === project.id) projectFilter.value = 'all'
+    if (form.projectId === project.id) form.projectId = null
+    await Promise.all([loadProjects(), loadAll()])
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '프로젝트 삭제 실패'
   }
 }
 
@@ -203,7 +319,9 @@ async function handleLogout() {
   router.push({ name: 'login' })
 }
 
-onMounted(loadAll)
+onMounted(async () => {
+  await Promise.all([loadProjects(), loadAll()])
+})
 </script>
 
 <template>
@@ -243,6 +361,138 @@ onMounted(loadAll)
           <span class="text-xs text-gray-400">완료</span>
           <span class="text-3xl font-bold text-green-600">{{ summary.done }}</span>
         </div>
+      </section>
+
+      <!-- 프로젝트 필터 -->
+      <section class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <span class="mr-1 text-xs font-semibold text-gray-400">프로젝트</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            class="rounded border px-3 py-1.5 text-sm"
+            :class="projectFilter === 'all' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            @click="selectProjectFilter('all')"
+          >
+            전체
+          </button>
+          <button
+            class="rounded border px-3 py-1.5 text-sm"
+            :class="projectFilter === 'unassigned' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            @click="selectProjectFilter('unassigned')"
+          >
+            미분류
+          </button>
+          <button
+            v-for="p in projects"
+            :key="p.id"
+            class="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-sm"
+            :class="projectFilter === p.id ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            @click="selectProjectFilter(p.id)"
+          >
+            <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: dotColor(p.color) }"></span>
+            {{ p.name }}
+          </button>
+        </div>
+        <button
+          class="ml-auto rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 transition-colors hover:bg-gray-50"
+          @click="showProjectManager = !showProjectManager"
+        >
+          {{ showProjectManager ? '프로젝트 관리 닫기' : '프로젝트 관리' }}
+        </button>
+      </section>
+
+      <!-- 프로젝트 관리 (생성 / 이름·색상 수정 / 삭제) -->
+      <section v-if="showProjectManager" class="mb-4 rounded-lg border border-gray-200 bg-white p-5">
+        <h2 class="mb-1 text-base text-slate-700">프로젝트 관리</h2>
+        <p class="mb-4 text-xs text-gray-400">프로젝트를 삭제해도 메모는 사라지지 않고 미분류로 이동합니다.</p>
+
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded border border-gray-100 bg-gray-50 p-3">
+          <input
+            v-model="newProject.name"
+            type="text"
+            placeholder="새 프로젝트 이름"
+            maxlength="50"
+            class="w-56 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+            @keyup.enter="createProject"
+          />
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="rounded-full border px-2 py-0.5 text-[0.68rem]"
+              :class="newProject.color === null ? 'border-slate-600 text-slate-700' : 'border-gray-300 text-gray-400'"
+              @click="newProject.color = null"
+            >
+              색상 없음
+            </button>
+            <button
+              v-for="c in PROJECT_COLORS"
+              :key="c"
+              type="button"
+              class="h-5 w-5 rounded-full border-2 transition-transform"
+              :class="newProject.color === c ? 'scale-110 border-slate-600' : 'border-transparent'"
+              :style="{ backgroundColor: c }"
+              :title="c"
+              @click="togglePaletteColor(newProject, c)"
+            ></button>
+          </div>
+          <button
+            class="ml-auto rounded bg-blue-500 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-70"
+            :disabled="projectSaving"
+            @click="createProject"
+          >
+            {{ projectSaving ? '추가 중...' : '+ 프로젝트 추가' }}
+          </button>
+        </div>
+
+        <p v-if="projectRows.length === 0" class="py-2 text-center text-xs text-gray-400">
+          아직 프로젝트가 없음. 첫 프로젝트를 추가해보세요
+        </p>
+        <ul v-else class="flex flex-col gap-2">
+          <li
+            v-for="row in projectRows"
+            :key="row.project.id"
+            class="flex flex-wrap items-center gap-2 rounded border border-gray-100 px-3 py-2"
+          >
+            <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ backgroundColor: dotColor(row.draft.color) }"></span>
+            <input
+              v-model="row.draft.name"
+              type="text"
+              maxlength="50"
+              class="w-48 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+            />
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="rounded-full border px-2 py-0.5 text-[0.68rem]"
+                :class="row.draft.color === null ? 'border-slate-600 text-slate-700' : 'border-gray-300 text-gray-400'"
+                @click="row.draft.color = null"
+              >
+                없음
+              </button>
+              <button
+                v-for="c in PROJECT_COLORS"
+                :key="c"
+                type="button"
+                class="h-4 w-4 rounded-full border-2 transition-transform"
+                :class="row.draft.color === c ? 'scale-110 border-slate-600' : 'border-transparent'"
+                :style="{ backgroundColor: c }"
+                :title="c"
+                @click="togglePaletteColor(row.draft, c)"
+              ></button>
+            </div>
+            <div class="ml-auto flex items-center gap-1.5">
+              <button
+                class="rounded bg-blue-500 px-3 py-1 text-xs text-white disabled:cursor-not-allowed disabled:opacity-70"
+                :disabled="projectEditSaving === row.project.id"
+                @click="saveProject(row.project, row.draft)"
+              >
+                {{ projectEditSaving === row.project.id ? '저장 중...' : '저장' }}
+              </button>
+              <button class="rounded bg-red-50 px-3 py-1 text-xs text-red-600" @click="removeProject(row.project)">
+                삭제
+              </button>
+            </div>
+          </li>
+        </ul>
       </section>
 
       <!-- 툴바 -->
@@ -317,16 +567,28 @@ onMounted(loadAll)
             class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
           ></textarea>
         </div>
-        <div class="mb-3.5 flex flex-col gap-1">
-          <label class="text-xs font-medium text-gray-600">진행상태</label>
-          <select
-            v-model="form.status"
-            class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
-          >
-            <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
+        <div class="mb-3.5 flex flex-wrap gap-3">
+          <div class="flex min-w-[160px] flex-1 flex-col gap-1">
+            <label class="text-xs font-medium text-gray-600">진행상태</label>
+            <select
+              v-model="form.status"
+              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            >
+              <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+          <div class="flex min-w-[160px] flex-1 flex-col gap-1">
+            <label class="text-xs font-medium text-gray-600">프로젝트</label>
+            <select
+              v-model="form.projectId"
+              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            >
+              <option :value="null">미분류</option>
+              <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
         </div>
         <div class="mb-3.5 flex gap-3">
           <div class="flex flex-1 flex-col gap-1">
@@ -371,9 +633,23 @@ onMounted(loadAll)
           class="rounded-lg border border-gray-200 border-l-4 bg-white px-5 py-4"
           :class="cardBorderClass(memo.status)"
         >
-          <div class="mb-2 flex items-center gap-2.5">
+          <div class="mb-2 flex flex-wrap items-center gap-2.5">
             <span class="rounded-[10px] px-2 py-0.5 text-[0.72rem] font-semibold" :class="badgeClass(memo.status)">
               {{ statusLabel(memo.status) }}
+            </span>
+            <span
+              v-if="memo.projectId"
+              class="inline-flex items-center gap-1.5 rounded-[10px] px-2 py-0.5 text-[0.72rem] font-semibold text-slate-600"
+              :style="{ backgroundColor: tintColor(memo.projectColor) }"
+            >
+              <span class="h-1.5 w-1.5 rounded-full" :style="{ backgroundColor: dotColor(memo.projectColor) }"></span>
+              {{ memo.projectName }}
+            </span>
+            <span
+              v-else
+              class="rounded-[10px] border border-dashed border-gray-200 px-2 py-0.5 text-[0.72rem] font-medium text-gray-400"
+            >
+              미분류
             </span>
             <h3 class="text-[1.05rem]" :class="memo.status === 'DONE' ? 'text-gray-400 line-through' : 'text-slate-700'">
               {{ memo.title }}
