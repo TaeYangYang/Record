@@ -10,10 +10,18 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: record
+      DB_USER: record
+      DB_PASSWORD: ${DB_PASSWORD}
     volumes:
       - record-data:/data
     depends_on:
-      - redis
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_started
     restart: unless-stopped
 
   frontend:
@@ -32,6 +40,28 @@ services:
       - redis-data:/data
     restart: unless-stopped
 
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: record
+      MARIADB_USER: record
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   record-data:
   redis-data:
+  mariadb-data:

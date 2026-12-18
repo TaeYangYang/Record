@@ -1,12 +1,16 @@
 spring:
   datasource:
-    url: jdbc:h2:file:/data/record-db;MODE=MySQL;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.mariadb.jdbc.Driver
+    url: jdbc:mariadb://${DB_HOST:mariadb}:${DB_PORT:3306}/${DB_NAME:record}
+    username: ${DB_USER:record}
+    password: ${DB_PASSWORD}
 
   h2:
     console:
       enabled: false
 
   jpa:
+    database-platform: org.hibernate.dialect.MariaDBDialect
     hibernate:
       ddl-auto: update
 
