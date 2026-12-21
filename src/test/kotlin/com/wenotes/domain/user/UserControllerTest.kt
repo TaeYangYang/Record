@@ -15,6 +15,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.MockMvc
 import redis.embedded.RedisServer
@@ -199,5 +200,68 @@ class UserControllerTest {
         }.andExpect {
             status { isUnauthorized() }
         }
+    }
+
+    private fun accessToken(username: String, password: String): String {
+        val result = mockMvc.post("/api/auth/login") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(LoginRequest(username, password))
+        }.andReturn()
+        return objectMapper.readTree(result.response.contentAsString).at("/data/accessToken").asText()
+    }
+
+    @Test
+    fun `일반 사용자는 관리자 API 접근 시 403 반환`() {
+        val token = accessToken("user", "user123")
+        mockMvc.get("/api/admin/users") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `관리자는 사용자 목록 조회 가능`() {
+        val token = accessToken("admin", "admin123")
+        mockMvc.get("/api/admin/users") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data[0].username") { value("admin") }
+        }
+    }
+
+    @Test
+    fun `비밀번호 변경 후 새 비밀번호로 로그인되고 기존 리프레시 토큰은 폐기됨`() {
+        val signup = mockMvc.post("/api/auth/signup") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(SignupRequest("pwchangeuser", "oldpass1"))
+        }.andReturn()
+        val token = objectMapper.readTree(signup.response.contentAsString).at("/data/accessToken").asText()
+        val oldRefresh = signup.response.getCookie("refreshToken")!!
+
+        mockMvc.patch("/api/auth/password") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"currentPassword":"oldpass1","newPassword":"newpass1"}"""
+        }.andExpect {
+            status { isOk() }
+            cookie { exists("refreshToken") }
+        }
+
+        mockMvc.post("/api/auth/refresh") { cookie(oldRefresh) }
+            .andExpect { status { isUnauthorized() } }
+        mockMvc.post("/api/auth/login") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(LoginRequest("pwchangeuser", "newpass1"))
+        }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `현재 비밀번호가 틀리면 400 반환`() {
+        val token = accessToken("user", "user123")
+        mockMvc.patch("/api/auth/password") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"currentPassword":"wrong-pass","newPassword":"newpass1"}"""
+        }.andExpect { status { isBadRequest() } }
     }
 }

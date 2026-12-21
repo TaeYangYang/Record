@@ -13,6 +13,7 @@ export const useAuthStore = defineStore('auth', () => {
   let refreshInFlight: Promise<string> | null = null
 
   const isLoggedIn = computed(() => !!accessToken.value)
+  const isAdmin = computed(() => role.value === 'ADMIN')
 
   function setSession(data: { accessToken: string; username: string; role: string }) {
     accessToken.value = data.accessToken
@@ -42,6 +43,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signup(reqUsername: string, password: string, email?: string) {
     const data = await authApi.signup(reqUsername, password, email)
+    setSession(data)
+  }
+
+  // 서버가 기존 리프레시 토큰을 모두 폐기하고 새 토큰 쌍을 내려주므로 현재 세션은 그대로 유지된다.
+  async function changePassword(currentPassword: string, newPassword: string) {
+    const data = await authApi.changePassword(currentPassword, newPassword)
     setSession(data)
   }
 
@@ -93,10 +100,12 @@ export const useAuthStore = defineStore('auth', () => {
     username,
     role,
     isLoggedIn,
+    isAdmin,
     initialized,
     login,
     signup,
     logout,
+    changePassword,
     clearSession,
     refreshAccessToken,
     restoreSession,

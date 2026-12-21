@@ -40,8 +40,7 @@ async function handleLogin() {
 
 <template>
   <div class="flex min-h-screen items-center justify-center">
-    <div class="w-[340px] rounded-lg bg-white p-8 shadow-[0_2px_12px_rgba(0,0,0,0.1)]">
-      <h1 class="mb-6 text-center text-2xl font-semibold text-slate-700">We Notes</h1>
+    <div class="w-[340px] rounded-2xl border border-leaf-100 bg-white p-8 shadow-[0_8px_30px_rgba(85,120,50,0.10)]">
       <form @submit.prevent="handleLogin">
         <div class="mb-4 flex flex-col gap-1">
           <label for="username" class="text-sm font-medium text-gray-600">아이디</label>
@@ -51,7 +50,7 @@ async function handleLogin() {
             type="text"
             placeholder="아이디를 입력해주세요"
             autocomplete="username"
-            class="rounded border border-gray-300 px-3 py-2.5 text-base transition-colors focus:border-blue-400 focus:outline-none"
+            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-base transition-colors focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           />
         </div>
         <div class="mb-4 flex flex-col gap-1">
@@ -62,29 +61,29 @@ async function handleLogin() {
             type="password"
             placeholder="비밀번호를 입력해주세요"
             autocomplete="current-password"
-            class="rounded border border-gray-300 px-3 py-2.5 text-base transition-colors focus:border-blue-400 focus:outline-none"
+            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-base transition-colors focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           />
         </div>
         <div class="mb-5 flex items-center gap-2 text-sm text-gray-600">
-          <input id="rememberUsername" v-model="rememberUsername" type="checkbox" class="cursor-pointer" />
+          <input id="rememberUsername" v-model="rememberUsername" type="checkbox" class="cursor-pointer accent-leaf-500" />
           <label for="rememberUsername" class="cursor-pointer">아이디 저장</label>
         </div>
         <p
           v-if="errorMessage"
-          class="mb-3 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-600"
+          class="mb-3 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-600"
         >
           {{ errorMessage }}
         </p>
         <button
           type="submit"
           :disabled="loading"
-          class="w-full rounded bg-blue-500 py-3 text-base text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-70"
+          class="w-full rounded-lg bg-leaf-300 font-medium py-3 text-base text-leaf-900 transition-colors hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-70"
         >
           {{ loading ? '로그인 중...' : '로그인' }}
         </button>
         <p class="mt-4 text-center text-sm text-gray-500">
           계정이 없으신가요?
-          <RouterLink :to="{ name: 'signup' }" class="text-blue-500 hover:underline">회원가입</RouterLink>
+          <RouterLink :to="{ name: 'signup' }" class="font-medium text-leaf-700 hover:underline">회원가입</RouterLink>
         </p>
       </form>
     </div>

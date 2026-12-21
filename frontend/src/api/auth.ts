@@ -28,6 +28,11 @@ export const authApi = {
     return response.data.data!
   },
 
+  async changePassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
+    const response = await api.patch<ApiResponse<AuthResponse>>('/auth/password', { currentPassword, newPassword })
+    return response.data.data!
+  },
+
   async logout(): Promise<void> {
     await api.post('/auth/logout')
   },

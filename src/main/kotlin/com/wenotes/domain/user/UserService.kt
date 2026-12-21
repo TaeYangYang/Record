@@ -2,6 +2,7 @@ package com.wenotes.domain.user
 
 import com.wenotes.domain.user.dto.AuthResponse
 import com.wenotes.domain.user.dto.AuthResult
+import com.wenotes.domain.user.dto.PasswordChangeRequest
 import com.wenotes.domain.user.dto.LoginRequest
 import com.wenotes.domain.user.dto.SignupRequest
 import com.wenotes.security.JwtTokenProvider
@@ -55,6 +56,26 @@ class UserService(
 
     fun logout(rawRefreshToken: String) {
         refreshTokenService.revoke(rawRefreshToken)
+    }
+
+    /**
+     * 비밀번호 변경 후 해당 사용자의 기존 리프레시 토큰을 모두 폐기하고(다른 기기 로그아웃),
+     * 현재 세션은 유지되도록 새 토큰 쌍을 발급한다.
+     */
+    @Transactional
+    fun changePassword(principal: User, request: PasswordChangeRequest): AuthResult {
+        val user = userRepository.findById(principal.id)
+            .orElseThrow { NoSuchElementException("사용자를 찾을 수 없음") }
+        if (!passwordEncoder.matches(request.currentPassword, user.password)) {
+            throw IllegalArgumentException("현재 비밀번호가 올바르지 않음")
+        }
+        if (passwordEncoder.matches(request.newPassword, user.password)) {
+            throw IllegalArgumentException("현재 비밀번호와 다른 비밀번호를 입력해주세요")
+        }
+        user.updatePassword(passwordEncoder.encode(request.newPassword)!!)
+        userRepository.save(user)
+        refreshTokenService.revokeAllForUser(user.id)
+        return issueTokens(user)
     }
 
     fun getUser(username: String): User {

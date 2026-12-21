@@ -3,6 +3,6 @@
 @tailwind utilities;
 
 body {
-  @apply bg-gray-100 text-gray-800;
-  font-family: 'Segoe UI', sans-serif;
+  @apply bg-leaf-50 text-gray-800;
+  font-family: 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }

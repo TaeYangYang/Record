@@ -20,7 +20,7 @@ class User(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    val role: UserRole = UserRole.USER
+    var role: UserRole = UserRole.USER
 ) : BaseEntity(), UserDetails {
 
     @Id
@@ -38,6 +38,10 @@ class User(
 
     fun updatePassword(encoded: String) {
         password = encoded
+    }
+
+    fun changeRole(newRole: UserRole) {
+        role = newRole
     }
 }
 

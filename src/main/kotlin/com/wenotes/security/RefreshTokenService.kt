@@ -73,7 +73,8 @@ class RefreshTokenService(
         redisTemplate.opsForSet().remove(userSetKey(userId), hash)
     }
 
-    private fun revokeAllForUser(userId: Long) {
+    /** 해당 사용자의 활성 리프레시 토큰을 모두 폐기한다(비밀번호 변경 등으로 다른 기기의 로그인을 끊을 때 사용). */
+    fun revokeAllForUser(userId: Long) {
         val activeHashes = redisTemplate.opsForSet().members(userSetKey(userId)) ?: emptySet()
         if (activeHashes.isNotEmpty()) {
             redisTemplate.delete(activeHashes.map { tokenKey(it) })

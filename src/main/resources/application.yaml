@@ -32,6 +32,10 @@ spring:
           order_inserts: true
           order_updates: true
 
+app:
+  # 앱 기동 시 관리자(ADMIN) 권한을 부여할 아이디 목록(쉼표 구분). 이미 가입된 계정에만 적용된다.
+  admin-usernames: ${ADMIN_USERNAMES:zzzz1031}
+
 security:
   jwt:
     secret: ${JWT_SECRET:we-notes-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}

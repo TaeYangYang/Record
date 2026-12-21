@@ -77,18 +77,18 @@ function formatDateRange(memo: Memo): string {
 
 function badgeClass(status: MemoStatus): string {
   if (status === 'IN_PROGRESS') return 'bg-orange-100 text-orange-700'
-  if (status === 'DONE') return 'bg-green-100 text-green-800'
+  if (status === 'DONE') return 'bg-leaf-100 text-leaf-800'
   return 'bg-gray-100 text-gray-500'
 }
 
 function cardBorderClass(status: MemoStatus): string {
   if (status === 'IN_PROGRESS') return 'border-l-orange-400'
-  if (status === 'DONE') return 'border-l-green-500'
+  if (status === 'DONE') return 'border-l-leaf-400'
   return 'border-l-gray-300'
 }
 
 function tintColor(color: string | null): string {
-  return color && HEX_COLOR.test(color) ? `${color}1f` : '#f3f4f6'
+  return color && HEX_COLOR.test(color) ? `${color}1f` : '#f7fbf1'
 }
 
 function dotColor(color: string | null): string {
@@ -326,15 +326,28 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-[1200px] px-4">
-    <header class="flex items-center justify-between border-b border-gray-200 bg-white py-4">
-      <h1 class="text-[1.4rem] text-slate-700">We Notes</h1>
+    <header class="flex items-center justify-between border-b border-leaf-200 py-4">
+      <h1 class="text-[1.4rem] font-semibold text-leaf-800">We Notes</h1>
       <div class="flex items-center gap-3">
         <span class="font-medium text-gray-800">{{ authStore.username }}</span>
-        <span class="rounded-xl bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-500">
+        <span class="rounded-xl bg-leaf-100 px-2 py-0.5 text-xs font-medium text-leaf-700">
           {{ authStore.role }}
         </span>
+        <RouterLink
+          v-if="authStore.isAdmin"
+          :to="{ name: 'admin-users' }"
+          class="rounded-lg border border-leaf-200 bg-white px-3.5 py-1.5 text-sm text-gray-600 transition-colors hover:bg-leaf-100"
+        >
+          사용자 관리
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'password' }"
+          class="rounded-lg border border-leaf-200 bg-white px-3.5 py-1.5 text-sm text-gray-600 transition-colors hover:bg-leaf-100"
+        >
+          비밀번호 변경
+        </RouterLink>
         <button
-          class="rounded bg-red-500 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-red-600"
+          class="rounded-lg border border-leaf-200 bg-white px-3.5 py-1.5 text-sm text-gray-600 transition-colors hover:bg-leaf-100"
           @click="handleLogout"
         >
           로그아웃
@@ -345,38 +358,38 @@ onMounted(async () => {
     <main class="py-6">
       <!-- 요약 타일 -->
       <section class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div class="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+        <div class="flex flex-col gap-1 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-4">
           <span class="text-xs text-gray-400">전체</span>
-          <span class="text-3xl font-bold text-slate-700">{{ summary.total }}</span>
+          <span class="text-3xl font-bold text-leaf-800">{{ summary.total }}</span>
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+        <div class="flex flex-col gap-1 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-4">
           <span class="text-xs text-gray-400">할 일</span>
           <span class="text-3xl font-bold text-gray-500">{{ summary.todo }}</span>
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+        <div class="flex flex-col gap-1 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-4">
           <span class="text-xs text-gray-400">진행 중</span>
           <span class="text-3xl font-bold text-orange-500">{{ summary.inProgress }}</span>
         </div>
-        <div class="flex flex-col gap-1 rounded-lg border border-gray-200 bg-white p-4">
+        <div class="flex flex-col gap-1 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-4">
           <span class="text-xs text-gray-400">완료</span>
-          <span class="text-3xl font-bold text-green-600">{{ summary.done }}</span>
+          <span class="text-3xl font-bold text-leaf-600">{{ summary.done }}</span>
         </div>
       </section>
 
       <!-- 프로젝트 필터 -->
-      <section class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3">
+      <section class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] px-4 py-3">
         <span class="mr-1 text-xs font-semibold text-gray-400">프로젝트</span>
         <div class="flex flex-wrap gap-1.5">
           <button
-            class="rounded border px-3 py-1.5 text-sm"
-            :class="projectFilter === 'all' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            class="rounded-lg border px-3 py-1.5 text-sm"
+            :class="projectFilter === 'all' ? 'border-leaf-300 bg-leaf-200 font-medium text-leaf-900' : 'border-leaf-200 bg-white text-gray-600 hover:bg-leaf-50'"
             @click="selectProjectFilter('all')"
           >
             전체
           </button>
           <button
-            class="rounded border px-3 py-1.5 text-sm"
-            :class="projectFilter === 'unassigned' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            class="rounded-lg border px-3 py-1.5 text-sm"
+            :class="projectFilter === 'unassigned' ? 'border-leaf-300 bg-leaf-200 font-medium text-leaf-900' : 'border-leaf-200 bg-white text-gray-600 hover:bg-leaf-50'"
             @click="selectProjectFilter('unassigned')"
           >
             미분류
@@ -384,8 +397,8 @@ onMounted(async () => {
           <button
             v-for="p in projects"
             :key="p.id"
-            class="inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-sm"
-            :class="projectFilter === p.id ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm"
+            :class="projectFilter === p.id ? 'border-leaf-300 bg-leaf-200 font-medium text-leaf-900' : 'border-leaf-200 bg-white text-gray-600 hover:bg-leaf-50'"
             @click="selectProjectFilter(p.id)"
           >
             <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: dotColor(p.color) }"></span>
@@ -393,7 +406,7 @@ onMounted(async () => {
           </button>
         </div>
         <button
-          class="ml-auto rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 transition-colors hover:bg-gray-50"
+          class="ml-auto rounded-lg border border-leaf-200 bg-white px-3 py-1.5 text-sm text-gray-600 transition-colors hover:bg-leaf-50"
           @click="showProjectManager = !showProjectManager"
         >
           {{ showProjectManager ? '프로젝트 관리 닫기' : '프로젝트 관리' }}
@@ -401,24 +414,24 @@ onMounted(async () => {
       </section>
 
       <!-- 프로젝트 관리 (생성 / 이름·색상 수정 / 삭제) -->
-      <section v-if="showProjectManager" class="mb-4 rounded-lg border border-gray-200 bg-white p-5">
+      <section v-if="showProjectManager" class="mb-4 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
         <h2 class="mb-1 text-base text-slate-700">프로젝트 관리</h2>
         <p class="mb-4 text-xs text-gray-400">프로젝트를 삭제해도 메모는 사라지지 않고 미분류로 이동합니다.</p>
 
-        <div class="mb-4 flex flex-wrap items-center gap-2 rounded border border-gray-100 bg-gray-50 p-3">
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-leaf-100 bg-leaf-50 p-3">
           <input
             v-model="newProject.name"
             type="text"
             placeholder="새 프로젝트 이름"
             maxlength="50"
-            class="w-56 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+            class="w-56 rounded-lg border border-leaf-200 px-2.5 py-1.5 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             @keyup.enter="createProject"
           />
           <div class="flex items-center gap-1.5">
             <button
               type="button"
               class="rounded-full border px-2 py-0.5 text-[0.68rem]"
-              :class="newProject.color === null ? 'border-slate-600 text-slate-700' : 'border-gray-300 text-gray-400'"
+              :class="newProject.color === null ? 'border-slate-600 text-slate-700' : 'border-leaf-200 text-gray-400'"
               @click="newProject.color = null"
             >
               색상 없음
@@ -435,7 +448,7 @@ onMounted(async () => {
             ></button>
           </div>
           <button
-            class="ml-auto rounded bg-blue-500 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-70"
+            class="ml-auto rounded-lg bg-leaf-300 font-medium px-3.5 py-1.5 text-sm text-leaf-900 transition-colors hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-70"
             :disabled="projectSaving"
             @click="createProject"
           >
@@ -450,20 +463,20 @@ onMounted(async () => {
           <li
             v-for="row in projectRows"
             :key="row.project.id"
-            class="flex flex-wrap items-center gap-2 rounded border border-gray-100 px-3 py-2"
+            class="flex flex-wrap items-center gap-2 rounded-lg border border-leaf-100 px-3 py-2"
           >
             <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ backgroundColor: dotColor(row.draft.color) }"></span>
             <input
               v-model="row.draft.name"
               type="text"
               maxlength="50"
-              class="w-48 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+              class="w-48 rounded-lg border border-leaf-200 px-2.5 py-1.5 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             />
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
                 class="rounded-full border px-2 py-0.5 text-[0.68rem]"
-                :class="row.draft.color === null ? 'border-slate-600 text-slate-700' : 'border-gray-300 text-gray-400'"
+                :class="row.draft.color === null ? 'border-slate-600 text-slate-700' : 'border-leaf-200 text-gray-400'"
                 @click="row.draft.color = null"
               >
                 없음
@@ -481,13 +494,13 @@ onMounted(async () => {
             </div>
             <div class="ml-auto flex items-center gap-1.5">
               <button
-                class="rounded bg-blue-500 px-3 py-1 text-xs text-white disabled:cursor-not-allowed disabled:opacity-70"
+                class="rounded-lg bg-leaf-300 transition-colors hover:bg-leaf-400 font-medium px-3 py-1 text-xs text-leaf-900 disabled:cursor-not-allowed disabled:opacity-70"
                 :disabled="projectEditSaving === row.project.id"
                 @click="saveProject(row.project, row.draft)"
               >
                 {{ projectEditSaving === row.project.id ? '저장 중...' : '저장' }}
               </button>
-              <button class="rounded bg-red-50 px-3 py-1 text-xs text-red-600" @click="removeProject(row.project)">
+              <button class="rounded-lg bg-red-50 px-3 py-1 text-xs text-red-600" @click="removeProject(row.project)">
                 삭제
               </button>
             </div>
@@ -499,8 +512,8 @@ onMounted(async () => {
       <section class="mb-4 flex flex-wrap items-center gap-3">
         <div class="flex gap-1.5">
           <button
-            class="rounded border px-3 py-1.5 text-sm"
-            :class="filterStatus === '' ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            class="rounded-lg border px-3 py-1.5 text-sm"
+            :class="filterStatus === '' ? 'border-leaf-300 bg-leaf-200 font-medium text-leaf-900' : 'border-leaf-200 bg-white text-gray-600 hover:bg-leaf-50'"
             @click="selectFilter('')"
           >
             전체
@@ -508,8 +521,8 @@ onMounted(async () => {
           <button
             v-for="opt in STATUS_OPTIONS"
             :key="opt.value"
-            class="rounded border px-3 py-1.5 text-sm"
-            :class="filterStatus === opt.value ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-300 bg-white text-gray-600'"
+            class="rounded-lg border px-3 py-1.5 text-sm"
+            :class="filterStatus === opt.value ? 'border-leaf-300 bg-leaf-200 font-medium text-leaf-900' : 'border-leaf-200 bg-white text-gray-600 hover:bg-leaf-50'"
             @click="selectFilter(opt.value)"
           >
             {{ opt.label }}
@@ -520,18 +533,18 @@ onMounted(async () => {
             v-model="keyword"
             type="text"
             placeholder="제목·내용 검색"
-            class="rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+            class="rounded-lg border border-leaf-200 px-2.5 py-1.5 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             @keyup.enter="loadAll"
           />
           <button
-            class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600"
+            class="rounded-lg border border-leaf-200 bg-white px-3 py-1.5 text-sm text-gray-600"
             @click="loadAll"
           >
             검색
           </button>
         </div>
         <button
-          class="rounded bg-green-600 px-3.5 py-1.5 text-sm text-white transition-colors hover:bg-green-700"
+          class="rounded-lg bg-leaf-300 px-3.5 py-1.5 text-sm font-semibold text-leaf-900 transition-colors hover:bg-leaf-400"
           @click="openCreate"
         >
           + 새 메모
@@ -540,13 +553,13 @@ onMounted(async () => {
 
       <p
         v-if="errorMessage"
-        class="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+        class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
       >
         {{ errorMessage }}
       </p>
 
       <!-- 생성/수정 폼 -->
-      <section v-if="showForm" class="mb-6 rounded-lg border border-gray-200 bg-white p-5">
+      <section v-if="showForm" class="mb-6 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
         <h2 class="mb-4 text-lg text-slate-700">{{ editingId === null ? '새 메모' : '메모 수정' }}</h2>
         <div class="mb-3.5 flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-600">제목</label>
@@ -555,7 +568,7 @@ onMounted(async () => {
             type="text"
             placeholder="제목"
             maxlength="200"
-            class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           />
         </div>
         <div class="mb-3.5 flex flex-col gap-1">
@@ -564,7 +577,7 @@ onMounted(async () => {
             v-model="form.content"
             rows="4"
             placeholder="내용을 입력해주세요"
-            class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           ></textarea>
         </div>
         <div class="mb-3.5 flex flex-wrap gap-3">
@@ -572,7 +585,7 @@ onMounted(async () => {
             <label class="text-xs font-medium text-gray-600">진행상태</label>
             <select
               v-model="form.status"
-              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             >
               <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
                 {{ opt.label }}
@@ -583,7 +596,7 @@ onMounted(async () => {
             <label class="text-xs font-medium text-gray-600">프로젝트</label>
             <select
               v-model="form.projectId"
-              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             >
               <option :value="null">미분류</option>
               <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -596,7 +609,7 @@ onMounted(async () => {
             <input
               v-model="form.startDate"
               type="date"
-              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             />
           </div>
           <div class="flex flex-1 flex-col gap-1">
@@ -605,14 +618,14 @@ onMounted(async () => {
               v-model="form.endDate"
               type="date"
               :min="form.startDate || undefined"
-              class="rounded border border-gray-300 px-3 py-2.5 text-[0.95rem] focus:border-blue-400 focus:outline-none"
+              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
             />
           </div>
         </div>
         <div class="flex justify-end gap-2">
-          <button class="rounded bg-gray-100 px-4 py-2 text-gray-600" @click="closeForm">취소</button>
+          <button class="rounded-lg bg-leaf-50 px-4 py-2 text-gray-600 hover:bg-leaf-100" @click="closeForm">취소</button>
           <button
-            class="rounded bg-blue-500 px-5 py-2 text-white disabled:cursor-not-allowed disabled:opacity-70"
+            class="rounded-lg bg-leaf-300 transition-colors hover:bg-leaf-400 font-medium px-5 py-2 text-leaf-900 disabled:cursor-not-allowed disabled:opacity-70"
             :disabled="saving"
             @click="submitForm"
           >
@@ -630,7 +643,7 @@ onMounted(async () => {
         <article
           v-for="memo in memos"
           :key="memo.id"
-          class="rounded-lg border border-gray-200 border-l-4 bg-white px-5 py-4"
+          class="rounded-2xl border border-leaf-100 border-l-4 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] px-5 py-4"
           :class="cardBorderClass(memo.status)"
         >
           <div class="mb-2 flex flex-wrap items-center gap-2.5">
@@ -647,7 +660,7 @@ onMounted(async () => {
             </span>
             <span
               v-else
-              class="rounded-[10px] border border-dashed border-gray-200 px-2 py-0.5 text-[0.72rem] font-medium text-gray-400"
+              class="rounded-[10px] border border-dashed border-leaf-100 px-2 py-0.5 text-[0.72rem] font-medium text-gray-400"
             >
               미분류
             </span>
@@ -664,7 +677,7 @@ onMounted(async () => {
             <div class="flex items-center gap-1.5">
               <select
                 :value="memo.status"
-                class="rounded border border-gray-300 px-2 py-1 text-xs"
+                class="rounded-lg border border-leaf-200 px-2 py-1 text-xs"
                 @change="changeStatus(memo, ($event.target as HTMLSelectElement).value as MemoStatus)"
               >
                 <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
@@ -672,30 +685,30 @@ onMounted(async () => {
                 </option>
               </select>
               <button
-                class="rounded px-3 py-1 text-xs"
-                :class="expandedId === memo.id ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'"
+                class="rounded-lg px-3 py-1 text-xs"
+                :class="expandedId === memo.id ? 'bg-leaf-200 text-leaf-900' : 'bg-leaf-50 text-gray-600 hover:bg-leaf-100'"
                 @click="toggleProgress(memo)"
               >
                 진행 기록
               </button>
-              <button class="rounded bg-gray-100 px-3 py-1 text-xs text-gray-600" @click="openEdit(memo)">수정</button>
-              <button class="rounded bg-red-50 px-3 py-1 text-xs text-red-600" @click="removeMemo(memo)">삭제</button>
+              <button class="rounded-lg bg-leaf-50 px-3 py-1 text-xs text-gray-600 hover:bg-leaf-100" @click="openEdit(memo)">수정</button>
+              <button class="rounded-lg bg-red-50 px-3 py-1 text-xs text-red-600" @click="removeMemo(memo)">삭제</button>
             </div>
           </div>
 
           <!-- 진행 기록 타임라인 -->
-          <div v-if="expandedId === memo.id" class="mt-3 border-t border-gray-100 pt-3">
+          <div v-if="expandedId === memo.id" class="mt-3 border-t border-leaf-100 pt-3">
             <div class="mb-3 flex gap-1.5">
               <input
                 v-model="progressText"
                 type="text"
                 placeholder="진행 상황을 기록해주세요 (예: 초안 작성 완료)"
                 maxlength="1000"
-                class="flex-1 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:border-blue-400 focus:outline-none"
+                class="flex-1 rounded-lg border border-leaf-200 px-2.5 py-1.5 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
                 @keyup.enter="submitProgress(memo)"
               />
               <button
-                class="rounded bg-blue-500 px-3 py-1.5 text-sm text-white disabled:cursor-not-allowed disabled:opacity-70"
+                class="rounded-lg bg-leaf-300 transition-colors hover:bg-leaf-400 font-medium px-3 py-1.5 text-sm text-leaf-900 disabled:cursor-not-allowed disabled:opacity-70"
                 :disabled="progressSaving"
                 @click="submitProgress(memo)"
               >
@@ -711,7 +724,7 @@ onMounted(async () => {
             </p>
             <ul v-else class="flex flex-col gap-2">
               <li v-for="p in progressMap[memo.id]" :key="p.id" class="flex gap-2.5">
-                <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-400"></span>
+                <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-400"></span>
                 <div>
                   <p class="whitespace-pre-wrap text-sm text-gray-700">{{ p.content }}</p>
                   <span class="text-[0.72rem] text-gray-400">{{ formatDate(p.createdAt) }}</span>

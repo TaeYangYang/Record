@@ -4,6 +4,7 @@ import com.wenotes.common.response.ApiResponse
 import com.wenotes.domain.user.dto.AuthResponse
 import com.wenotes.domain.user.dto.AuthResult
 import com.wenotes.domain.user.dto.LoginRequest
+import com.wenotes.domain.user.dto.PasswordChangeRequest
 import com.wenotes.domain.user.dto.SignupRequest
 import com.wenotes.security.InvalidRefreshTokenException
 import jakarta.servlet.http.HttpServletRequest
@@ -60,6 +61,15 @@ class UserController(
             "username" to user.username,
             "role" to user.role.name
         )))
+    }
+
+    @PatchMapping("/password")
+    fun changePassword(
+        @AuthenticationPrincipal user: User,
+        @Valid @RequestBody request: PasswordChangeRequest
+    ): ResponseEntity<ApiResponse<AuthResponse>> {
+        val result = userService.changePassword(user, request)
+        return withRefreshCookie(result)
     }
 
     private fun withRefreshCookie(result: AuthResult): ResponseEntity<ApiResponse<AuthResponse>> {

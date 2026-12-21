@@ -1,6 +1,7 @@
 package com.wenotes.domain.user
 
 import com.wenotes.domain.user.dto.LoginRequest
+import com.wenotes.domain.user.dto.PasswordChangeRequest
 import com.wenotes.domain.user.dto.SignupRequest
 import com.wenotes.security.JwtTokenProvider
 import com.wenotes.security.RefreshTokenService
@@ -11,7 +12,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
+import java.util.Optional
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class UserServiceTest {
 
@@ -102,5 +105,43 @@ class UserServiceTest {
         userService.logout("refresh-token")
 
         verify(exactly = 1) { refreshTokenService.revoke("refresh-token") }
+    }
+
+    @Test
+    fun `비밀번호 변경 시 기존 리프레시 토큰을 모두 폐기하고 새 토큰을 발급`() {
+        val user = User(username = "user", password = passwordEncoder.encode("old-pass")!!).apply { id = 1 }
+        every { userRepository.findById(1) } returns Optional.of(user)
+        every { userRepository.save(user) } returns user
+        every { refreshTokenService.revokeAllForUser(1) } returns Unit
+        every { jwtTokenProvider.generateToken("user") } returns "new-access"
+        every { refreshTokenService.issue(user) } returns "new-refresh"
+
+        val result = userService.changePassword(user, PasswordChangeRequest("old-pass", "new-pass"))
+
+        assertTrue(passwordEncoder.matches("new-pass", user.password))
+        assertEquals("new-access", result.response.accessToken)
+        assertEquals("new-refresh", result.refreshToken)
+        verify(exactly = 1) { refreshTokenService.revokeAllForUser(1) }
+    }
+
+    @Test
+    fun `현재 비밀번호가 틀리면 비밀번호 변경 실패`() {
+        val user = User(username = "user", password = passwordEncoder.encode("old-pass")!!).apply { id = 1 }
+        every { userRepository.findById(1) } returns Optional.of(user)
+
+        assertThrows<IllegalArgumentException> {
+            userService.changePassword(user, PasswordChangeRequest("wrong", "new-pass"))
+        }
+        assertTrue(passwordEncoder.matches("old-pass", user.password))
+    }
+
+    @Test
+    fun `현재와 같은 비밀번호로는 변경 불가`() {
+        val user = User(username = "user", password = passwordEncoder.encode("old-pass")!!).apply { id = 1 }
+        every { userRepository.findById(1) } returns Optional.of(user)
+
+        assertThrows<IllegalArgumentException> {
+            userService.changePassword(user, PasswordChangeRequest("old-pass", "old-pass"))
+        }
     }
 }

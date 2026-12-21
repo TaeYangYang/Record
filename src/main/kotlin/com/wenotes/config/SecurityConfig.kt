@@ -43,10 +43,12 @@ class SecurityConfig(
                     "/api/auth/logout",
                     "/h2-console/**"
                 ).permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             }
             .exceptionHandling {
                 it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                it.accessDeniedHandler { _, response, _ -> response.sendError(HttpStatus.FORBIDDEN.value()) }
             }
             .headers { it.frameOptions { fo -> fo.sameOrigin() } }
             .addFilterBefore(
