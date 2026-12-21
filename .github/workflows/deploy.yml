@@ -1,0 +1,89 @@
+name: 오라클 서버 자동 배포
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# 배포가 겹치지 않도록 직렬화하고, 진행 중인 배포는 취소하지 않는다
+concurrency:
+  group: deploy-record
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Record를 오라클 서버(150.230.5.127)에 배포
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: SSH로 서버에 접속해 최신 master 배포
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_HOST:-}" ] || [ -z "${DEPLOY_USER:-}" ] || [ -z "${DEPLOY_SSH_KEY:-}" ]; then
+            echo "배포 시크릿(DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY)이 비어 있습니다" >&2
+            exit 1
+          fi
+
+          # GitHub Actions 전용 배포 키 준비
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /home/opc/Record
+
+          echo "== 배포 전 커밋 =="
+          git rev-parse --short HEAD
+
+          git fetch origin master
+          # untracked인 .env, compose.override.yaml은 그대로 남고 추적 중인 파일만 최신 master로 맞춘다
+          git reset --hard origin/master
+
+          echo "== 배포 후 커밋 =="
+          git rev-parse --short HEAD
+
+          # 서버 전용 설정 파일이 유실되지 않았는지 확인
+          test -f .env || { echo "오류: .env 파일이 없습니다" >&2; exit 1; }
+          test -f compose.override.yaml || { echo "오류: compose.override.yaml 파일이 없습니다" >&2; exit 1; }
+
+          docker compose up -d --build
+          # backend가 재생성되면 nginx가 옛 컨테이너 IP를 캐시해 502가 날 수 있어 frontend를 재시작한다
+          docker compose restart frontend
+          # 30GB 디스크 관리를 위해 댕글링 이미지 정리
+          docker image prune -f
+
+          echo "== 컨테이너 상태 =="
+          docker compose ps
+
+          echo "== 헬스체크 =="
+          ok=0
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://localhost/; then
+              echo "헬스체크 성공 (${i}번째 시도, http://localhost/)"
+              ok=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "오류: 헬스체크 실패" >&2
+            docker compose logs --tail=50 frontend >&2 || true
+            exit 1
+          fi
+          curl -fsS -o /dev/null -w "HTTP %{http_code}\n" http://localhost/
+          REMOTE
