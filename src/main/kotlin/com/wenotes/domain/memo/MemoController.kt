@@ -2,6 +2,7 @@ package com.wenotes.domain.memo
 
 import com.wenotes.common.response.ApiResponse
 import com.wenotes.domain.memo.dto.MemoCreateRequest
+import com.wenotes.domain.memo.dto.MemoOrderUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressCreateRequest
 import com.wenotes.domain.memo.dto.MemoProgressResponse
 import com.wenotes.domain.memo.dto.MemoResponse
@@ -45,6 +46,15 @@ class MemoController(private val memoService: MemoService) {
         @Valid @RequestBody request: MemoCreateRequest
     ): ResponseEntity<ApiResponse<MemoResponse>> =
         ResponseEntity.ok(ApiResponse.ok(memoService.create(user, request), "메모 생성됨"))
+
+    @PutMapping("/order")
+    fun reorder(
+        @AuthenticationPrincipal user: User,
+        @Valid @RequestBody request: MemoOrderUpdateRequest
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        memoService.reorder(user, request)
+        return ResponseEntity.ok(ApiResponse.ok<Nothing>(message = "순서 변경됨"))
+    }
 
     @PutMapping("/{id}")
     fun update(

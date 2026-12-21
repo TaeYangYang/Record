@@ -24,7 +24,7 @@ class MemoRepositoryImpl(
                 keywordContains(keyword),
                 projectFilter(projectId, unassigned)
             )
-            .orderBy(memo.updatedAt.desc())
+            .orderBy(memo.sortOrder.asc().nullsLast(), memo.updatedAt.desc(), memo.id.desc())
             .fetch()
     }
 

@@ -1,6 +1,7 @@
 package com.wenotes.domain.memo
 
 import com.wenotes.domain.memo.dto.MemoCreateRequest
+import com.wenotes.domain.memo.dto.MemoOrderUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressCreateRequest
 import com.wenotes.domain.memo.dto.MemoProgressResponse
 import com.wenotes.domain.memo.dto.MemoResponse
@@ -50,10 +51,36 @@ class MemoService(
                 startDate = request.startDate,
                 endDate = request.endDate,
                 user = user,
-                project = resolveProject(user, request.projectId)
+                project = resolveProject(user, request.projectId),
+                // 새 메모는 맨 앞에 오도록 현재 최소 순서보다 1 작게 둔다(아직 순서를 정한 메모가 없으면 null)
+                sortOrder = memoRepository.findMinSortOrder(user.id)?.minus(1)
             )
         )
         return MemoResponse.from(memo)
+    }
+
+    /**
+     * 화면에 보이는 메모들의 새 순서를 받아 저장한다.
+     * 필터로 가려진 메모의 상대 위치는 유지하기 위해, 전체 순서에서 보이는 메모들이 차지하던 자리에만 새 순서대로 채워 넣은 뒤
+     * 전체를 0부터 다시 번호 매긴다.
+     */
+    @Transactional
+    fun reorder(user: User, request: MemoOrderUpdateRequest) {
+        val ids = request.memoIds
+        if (ids.toSet().size != ids.size) {
+            throw IllegalArgumentException("중복된 메모가 포함됨")
+        }
+        val all = memoRepository.search(user.id, null, null)
+        val allIds = all.map { it.id }
+        val moving = ids.toSet()
+        if (!allIds.containsAll(moving)) {
+            throw NoSuchElementException("메모를 찾을 수 없음")
+        }
+        val queue = ArrayDeque(ids)
+        val merged = allIds.map { if (it in moving) queue.removeFirst() else it }
+        merged.forEachIndexed { index, id ->
+            memoRepository.updateSortOrder(id, user.id, index.toLong())
+        }
     }
 
     @Transactional

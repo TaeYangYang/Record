@@ -31,7 +31,11 @@ class Memo(
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "project_id")
-    var project: Project? = null
+    var project: Project? = null,
+
+    // 사용자가 직접 정한 표시 순서(작을수록 앞). 한 번도 순서를 바꾸지 않은 메모는 null이며 수정일 역순으로 뒤에 놓인다.
+    @Column
+    var sortOrder: Long? = null
 ) : BaseEntity() {
 
     @Id

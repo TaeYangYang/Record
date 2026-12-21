@@ -1,6 +1,7 @@
 package com.wenotes.domain.memo
 
 import com.wenotes.domain.memo.dto.MemoCreateRequest
+import com.wenotes.domain.memo.dto.MemoOrderUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressCreateRequest
 import com.wenotes.domain.memo.dto.MemoStatusUpdateRequest
 import com.wenotes.domain.memo.dto.MemoUpdateRequest
@@ -26,6 +27,10 @@ class MemoServiceTest {
     private val user = User(username = "user", password = "encoded").apply { id = 1 }
     private val project = Project(name = "업무", color = "#3b82f6", user = user).apply { id = 7 }
     private val otherProject = Project(name = "개인", color = "#22c55e", user = user).apply { id = 8 }
+
+    init {
+        every { memoRepository.findMinSortOrder(any()) } returns null
+    }
 
     @Test
     fun `메모 생성 성공`() {
@@ -180,5 +185,42 @@ class MemoServiceTest {
         assertThrows<NoSuchElementException> {
             memoService.addProgress(user, 5, MemoProgressCreateRequest("내용"))
         }
+    }
+
+    @Test
+    fun `새 메모는 기존 최소 순서보다 앞에 배치됨`() {
+        val saved = slot<Memo>()
+        every { memoRepository.findMinSortOrder(1) } returns 3
+        every { memoRepository.save(capture(saved)) } answers { saved.captured.apply { id = 11 } }
+
+        memoService.create(user, MemoCreateRequest(title = "새 메모"))
+
+        assertEquals(2L, saved.captured.sortOrder)
+    }
+
+    @Test
+    fun `필터로 보이는 메모만 재정렬해도 숨겨진 메모의 자리는 유지됨`() {
+        // 전체 순서: 1, 2, 3, 4 / 화면에는 1, 3, 4만 보이고 3 -> 4 -> 1 순으로 옮김
+        val memos = listOf(1L, 2L, 3L, 4L).map { Memo(title = "m$it", user = user).apply { id = it } }
+        every { memoRepository.search(1, null, null) } returns memos
+        every { memoRepository.updateSortOrder(any(), 1, any()) } returns 1
+
+        memoService.reorder(user, MemoOrderUpdateRequest(listOf(3L, 4L, 1L)))
+
+        verify { memoRepository.updateSortOrder(3, 1, 0) }
+        verify { memoRepository.updateSortOrder(2, 1, 1) }
+        verify { memoRepository.updateSortOrder(4, 1, 2) }
+        verify { memoRepository.updateSortOrder(1, 1, 3) }
+    }
+
+    @Test
+    fun `본인 메모가 아닌 id가 섞이면 재정렬 실패`() {
+        val memos = listOf(Memo(title = "m1", user = user).apply { id = 1 })
+        every { memoRepository.search(1, null, null) } returns memos
+
+        assertThrows<NoSuchElementException> {
+            memoService.reorder(user, MemoOrderUpdateRequest(listOf(1L, 99L)))
+        }
+        verify(exactly = 0) { memoRepository.updateSortOrder(any(), any(), any()) }
     }
 }

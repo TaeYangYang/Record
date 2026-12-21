@@ -83,6 +83,10 @@ export const memoApi = {
     return res.data.data!
   },
 
+  async reorder(memoIds: number[]): Promise<void> {
+    await api.put('/memos/order', { memoIds })
+  },
+
   async remove(id: number): Promise<void> {
     await api.delete(`/memos/${id}`)
   },

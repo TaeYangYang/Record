@@ -10,5 +10,6 @@ RUN chmod +x ./gradlew && ./gradlew bootJar -x test
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
+ENV TZ=Asia/Seoul
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

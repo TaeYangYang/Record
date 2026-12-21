@@ -258,4 +258,42 @@ class ProjectMemoIntegrationTest {
             jsonPath("$.data[0].name") { value("비밀 프로젝트") }
         }
     }
+
+    @Test
+    fun `메모 순서 변경이 목록 조회에 반영되고 수정일은 바뀌지 않음`() {
+        val token = signup("orderuser")
+        val first = createMemo(token, "첫째", null)
+        val second = createMemo(token, "둘째", null)
+        val third = createMemo(token, "셋째", null)
+
+        val before = mockMvc.get("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andReturn()
+        val beforeUpdatedAt = objectMapper.readTree(before.response.contentAsString).at("/data")
+            .associate { it.at("/id").asLong() to it.at("/updatedAt").asText() }
+
+        mockMvc.put("/api/memos/order") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("memoIds" to listOf(first, third, second)))
+        }.andExpect { status { isOk() } }
+
+        val after = mockMvc.get("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data[0].id") { value(first) }
+            jsonPath("$.data[1].id") { value(third) }
+            jsonPath("$.data[2].id") { value(second) }
+        }.andReturn()
+        objectMapper.readTree(after.response.contentAsString).at("/data").forEach {
+            kotlin.test.assertEquals(beforeUpdatedAt[it.at("/id").asLong()], it.at("/updatedAt").asText())
+        }
+
+        // 순서를 정한 뒤 새로 만든 메모는 맨 앞에 온다
+        val fourth = createMemo(token, "넷째", null)
+        mockMvc.get("/api/memos") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data[0].id") { value(fourth) } }
+    }
 }
