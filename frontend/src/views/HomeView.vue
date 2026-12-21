@@ -650,6 +650,7 @@ onMounted(async () => {
       <!-- 생성/수정 폼 -->
       <section v-if="showForm" class="mb-6 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
         <h2 class="mb-4 text-lg text-slate-700">{{ editingId === null ? '새 메모' : '메모 수정' }}</h2>
+        <!-- AI로 정리하기: 사용하지 않아 숨김 처리 (다시 쓰려면 아래 주석 해제 + 서버에 ANTHROPIC_API_KEY 설정)
         <div v-if="editingId === null" class="mb-4 rounded-xl border border-dashed border-leaf-300 bg-leaf-50 p-3">
           <label class="mb-1 block text-xs font-medium text-leaf-800">✨ AI로 정리하기</label>
           <textarea
@@ -671,6 +672,7 @@ onMounted(async () => {
             </button>
           </div>
         </div>
+        -->
         <div class="mb-3.5 flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-600">제목</label>
           <input
