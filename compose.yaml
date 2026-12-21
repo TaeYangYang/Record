@@ -29,8 +29,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    # 외부 HTTP 80은 호스트의 Caddy가 받아 HTTPS로 리다이렉트하고,
+    # frontend는 호스트 로컬(127.0.0.1:8081)에서만 접근할 수 있게 묶어 우회를 막는다.
     ports:
-      - "80:80"
+      - "127.0.0.1:8081:80"
     depends_on:
       - backend
     restart: unless-stopped
