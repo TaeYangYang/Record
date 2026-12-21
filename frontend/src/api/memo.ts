@@ -83,6 +83,12 @@ export const memoApi = {
     return res.data.data!
   },
 
+  // 대충 적은 내용을 AI가 정리한 메모 초안 (저장되지 않음)
+  async aiDraft(text: string): Promise<MemoPayload> {
+    const res = await api.post<ApiResponse<MemoPayload & { content: string }>>('/memos/ai-draft', { text }, { timeout: 90000 })
+    return res.data.data!
+  },
+
   async reorder(memoIds: number[]): Promise<void> {
     await api.put('/memos/order', { memoIds })
   },

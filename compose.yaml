@@ -16,6 +16,10 @@ services:
       DB_NAME: record
       DB_USER: record
       DB_PASSWORD: ${DB_PASSWORD}
+      # 기동 시 관리자로 승격할 기존 계정(쉼표 구분)
+      ADMIN_USERNAMES: ${ADMIN_USERNAMES:-zzzz1031}
+      # AI 메모 정리용 Claude API 키(비우면 AI 기능만 꺼짐)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - record-data:/data
     depends_on:

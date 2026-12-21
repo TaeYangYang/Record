@@ -18,11 +18,12 @@
   - Spring Data JPA, Hibernate
   - QueryDSL 5.1.0
   - Spring Security + JWT (jjwt 0.12.6)
+  - Anthropic Java SDK 3.24.0 (Claude API)
 
 - 프론트엔드
   - Vue 3.5 + TypeScript
   - Vite 5
-  - Pinia (상태관리), Vue Router, Axios
+  - Pinia (상태관리), Vue Router, Axios, vuedraggable(드래그 정렬)
   - Tailwind CSS 3.4
 
 - DB
@@ -90,6 +91,9 @@ $ docker compose up -d --build
 | `DB_ROOT_PASSWORD` | MariaDB root 비밀번호 | Compose 필수 |
 | `REDIS_HOST` / `REDIS_PORT` | Redis 접속 정보 | 기본값 `localhost` / `6379` |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` | MariaDB 접속 정보 (`prod`) | Compose에서 지정 |
+| `ANTHROPIC_API_KEY` | AI 메모 정리용 Claude API 키 | 비우면 AI 기능만 비활성(503) |
+| `AI_MODEL` | AI 메모 정리에 쓸 Claude 모델 | 기본값 `claude-opus-5-5` |
+| `ADMIN_USERNAMES` | 기동 시 관리자로 승격할 기존 계정(쉼표 구분) | 기본값 `zzzz1031`, 가입된 계정에만 적용 |
 
 ---
 
@@ -98,6 +102,9 @@ $ docker compose up -d --build
 - 사용자 인증
   - 회원가입 / 로그인 / 로그아웃 (JWT 발급)
   - Access Token 만료 시 Refresh Token으로 자동 재발급
+  - 로그인 후 비밀번호 변경 (변경 시 다른 기기의 로그인 해제)
+- 권한 관리
+  - 사용자별 권한(USER / ADMIN), 관리자는 사용자 목록 조회 및 권한 변경 (본인 권한 변경 불가)
 - 프로젝트(카테고리) 관리
   - 프로젝트 등록 · 조회 · 수정(이름 · 색상) · 삭제
   - 프로젝트 삭제 시 소속 메모는 삭제하지 않고 미분류로 전환
@@ -106,6 +113,10 @@ $ docker compose up -d --build
   - 진행상태 변경 (할 일 / 진행 중 / 완료)
   - 상태 · 프로젝트 · 미분류 필터 및 제목·내용 키워드 검색
   - 상태별 개수 요약(대시보드 타일)
+  - 목록형 / 포스트잇형 보기 전환, 손잡이(⠿)를 끌어 순서 이동(순서는 서버에 저장)
+  - AI로 정리하기 — 대충 적은 내용을 Claude가 제목·본문·상태·기간·프로젝트로 정리해 입력 폼에 채움(확인 후 저장)
+- 데스크톱 앱 설치 (PWA)
+  - Chrome / Edge에서 접속 후 화면의 `앱 설치` 버튼 또는 주소창의 설치 아이콘으로 설치 (HTTPS 또는 localhost에서만 가능)
 - 진행 기록
   - 메모별 진행 상황을 시간순 타임라인으로 기록·조회
   - 메모 삭제 시 진행 기록도 함께 정리
@@ -140,6 +151,12 @@ $ docker compose up -d --build
 - 공통 응답 포맷 `ApiResponse<T>`(success · message · data)로 통일
 - `GlobalExceptionHandler`(`@RestControllerAdvice`)에서 예외 유형별로 HTTP 상태와 메시지를 일관되게 매핑
 
+### AI 메모 정리
+- 공식 Anthropic Java SDK(`anthropic-java`)로 Claude API 호출, **구조화 출력**으로 응답 형식을 스키마로 고정
+- 오늘 날짜와 사용자의 프로젝트 목록을 함께 전달해 "다음 주 금요일" 같은 상대 날짜와 프로젝트를 채움
+- 응답의 프로젝트 id는 본인 프로젝트 목록 안에서만 인정, 날짜·상태 값도 서버에서 다시 검증
+- 결과는 저장하지 않고 초안으로만 돌려주며, 사용자가 확인 후 저장
+
 ### 프론트엔드
 - **Pinia**로 인증 상태 관리, **Axios 인터셉터**로 JWT 자동 첨부 및 401 처리
 - 스타일링은 **Tailwind CSS 유틸리티 클래스**로 구성
@@ -164,16 +181,18 @@ WE-NOTES
 │  └─ domain
 │     ├─ user         # 회원가입 · 로그인
 │     ├─ project      # 프로젝트(카테고리)
+│     ├─ ai           # AI 메모 정리 (Claude API)
 │     └─ memo         # 메모 · 진행상태 (controller / service / repository / dto / entity)
 ├─ src/main/resources # application.yaml(로컬), application-prod.yaml(운영)
 ├─ src/test/kotlin    # 단위 · 통합 테스트 (JUnit5 + MockK)
 ├─ frontend
 │  ├─ nginx.conf      # 정적 서빙 · /api 프록시 · 요청 제한
+│  ├─ public          # PWA 매니페스트 · 서비스 워커 · 아이콘
 │  └─ src
 │     ├─ api          # axios 인스턴스 및 API 모듈 (auth, memo, project)
 │     ├─ stores       # Pinia (auth)
 │     ├─ router
-│     └─ views        # LoginView, SignupView, HomeView
+│     └─ views        # LoginView, SignupView, HomeView, PasswordChangeView, AdminUsersView
 ├─ compose.yaml       # backend · frontend · mariadb · redis
 └─ .github/workflows  # 자동 배포
 ```

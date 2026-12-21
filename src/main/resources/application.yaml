@@ -35,6 +35,10 @@ spring:
 app:
   # 앱 기동 시 관리자(ADMIN) 권한을 부여할 아이디 목록(쉼표 구분). 이미 가입된 계정에만 적용된다.
   admin-usernames: ${ADMIN_USERNAMES:zzzz1031}
+  ai:
+    # Claude API 키. 비어 있으면 AI 메모 정리 기능이 비활성화된다(503 응답).
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${AI_MODEL:claude-opus-5-5}
 
 security:
   jwt:

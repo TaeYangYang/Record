@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import draggable from 'vuedraggable'
+import { canInstall, promptInstall } from '@/pwa'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress } from '@/api/memo'
@@ -58,6 +59,32 @@ const form = reactive({
   projectId: null as number | null
 })
 const saving = ref(false)
+
+// AI 정리: 대충 적은 내용을 정리해 폼에 채워 넣는다(저장은 사용자가 확인 후)
+const aiText = ref('')
+const aiLoading = ref(false)
+
+async function fillWithAi() {
+  if (!aiText.value.trim()) {
+    errorMessage.value = '정리할 내용을 입력해주세요'
+    return
+  }
+  aiLoading.value = true
+  errorMessage.value = ''
+  try {
+    const draft = await memoApi.aiDraft(aiText.value.trim())
+    form.title = draft.title
+    form.content = draft.content
+    form.status = draft.status
+    form.startDate = draft.startDate ?? ''
+    form.endDate = draft.endDate ?? ''
+    if (draft.projectId !== null) form.projectId = draft.projectId
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? 'AI 정리 실패'
+  } finally {
+    aiLoading.value = false
+  }
+}
 
 // 진행 기록 (타임라인)
 const expandedId = ref<number | null>(null)
@@ -175,6 +202,7 @@ function selectProjectFilter(value: 'all' | 'unassigned' | number) {
 
 function openCreate() {
   editingId.value = null
+  aiText.value = ''
   form.title = ''
   form.content = ''
   form.status = 'TODO'
@@ -371,6 +399,13 @@ onMounted(async () => {
         <span class="rounded-xl bg-leaf-100 px-2 py-0.5 text-xs font-medium text-leaf-700">
           {{ authStore.role }}
         </span>
+        <button
+          v-if="canInstall"
+          class="rounded-lg bg-leaf-300 px-3.5 py-1.5 text-sm font-medium text-leaf-900 transition-colors hover:bg-leaf-400"
+          @click="promptInstall"
+        >
+          앱 설치
+        </button>
         <RouterLink
           v-if="authStore.isAdmin"
           :to="{ name: 'admin-users' }"
@@ -615,6 +650,27 @@ onMounted(async () => {
       <!-- 생성/수정 폼 -->
       <section v-if="showForm" class="mb-6 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
         <h2 class="mb-4 text-lg text-slate-700">{{ editingId === null ? '새 메모' : '메모 수정' }}</h2>
+        <div v-if="editingId === null" class="mb-4 rounded-xl border border-dashed border-leaf-300 bg-leaf-50 p-3">
+          <label class="mb-1 block text-xs font-medium text-leaf-800">✨ AI로 정리하기</label>
+          <textarea
+            v-model="aiText"
+            rows="3"
+            maxlength="4000"
+            placeholder="생각나는 대로 대충 적어주세요. 예) 금요일까지 주간보고 내야함 지표랑 이슈 정리 반쯤 했음"
+            class="w-full rounded-lg border border-leaf-200 bg-white px-3 py-2 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
+          ></textarea>
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <span class="text-[0.72rem] text-gray-500">정리 결과가 아래 칸에 채워지면 확인 후 저장하세요</span>
+            <button
+              type="button"
+              class="rounded-lg bg-leaf-300 px-3.5 py-1.5 text-sm font-medium text-leaf-900 transition-colors hover:bg-leaf-400 disabled:cursor-not-allowed disabled:opacity-70"
+              :disabled="aiLoading"
+              @click="fillWithAi"
+            >
+              {{ aiLoading ? '정리 중...' : 'AI로 정리' }}
+            </button>
+          </div>
+        </div>
         <div class="mb-3.5 flex flex-col gap-1">
           <label class="text-xs font-medium text-gray-600">제목</label>
           <input

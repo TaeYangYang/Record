@@ -1,6 +1,7 @@
 package com.wenotes.common.exception
 
 import com.wenotes.common.response.ApiResponse
+import com.wenotes.domain.ai.AiUnavailableException
 import com.wenotes.security.InvalidRefreshTokenException
 import com.wenotes.security.RefreshTokenReuseException
 import org.springframework.dao.DataIntegrityViolationException
@@ -23,6 +24,11 @@ class GlobalExceptionHandler {
     fun handleInvalidRefreshToken(e: RuntimeException): ResponseEntity<ApiResponse<Nothing>> =
         ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiResponse.error(e.message ?: "인증 실패"))
+
+    @ExceptionHandler(AiUnavailableException::class)
+    fun handleAiUnavailable(e: AiUnavailableException): ResponseEntity<ApiResponse<Nothing>> =
+        ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ApiResponse.error(e.message ?: "AI 기능을 사용할 수 없음"))
 
     @ExceptionHandler(IllegalArgumentException::class)
     fun handleIllegalArgument(e: IllegalArgumentException): ResponseEntity<ApiResponse<Nothing>> =

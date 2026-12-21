@@ -51,6 +51,9 @@ dependencies {
 	kapt 'com.querydsl:querydsl-apt:5.1.0:jakarta'
 	kapt 'jakarta.persistence:jakarta.persistence-api:3.2.0'
 
+	// Claude API (AI 메모 정리)
+	implementation 'com.anthropic:anthropic-java:3.24.0'
+
 	// JWT
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
