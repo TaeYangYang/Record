@@ -41,7 +41,7 @@ async function handleLogin() {
 <template>
   <div class="flex min-h-screen items-center justify-center">
     <div class="w-[340px] rounded-lg bg-white p-8 shadow-[0_2px_12px_rgba(0,0,0,0.1)]">
-      <h1 class="mb-6 text-center text-2xl font-semibold text-slate-700">Record</h1>
+      <h1 class="mb-6 text-center text-2xl font-semibold text-slate-700">We Notes</h1>
       <form @submit.prevent="handleLogin">
         <div class="mb-4 flex flex-col gap-1">
           <label for="username" class="text-sm font-medium text-gray-600">아이디</label>

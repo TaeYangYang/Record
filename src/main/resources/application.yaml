@@ -1,11 +1,11 @@
 spring:
   application:
-    name: record
+    name: we-notes
 
   datasource:
     driver-class-name: org.h2.Driver
-    url: jdbc:h2:mem:record;MODE=MySQL;DB_CLOSE_DELAY=-1
-    username: record
+    url: jdbc:h2:mem:notes;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: notes
     password:
 
   h2:
@@ -34,7 +34,7 @@ spring:
 
 security:
   jwt:
-    secret: ${JWT_SECRET:record-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
+    secret: ${JWT_SECRET:we-notes-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
     access-token-expiration: 900000        # 15분
     refresh-token-expiration: 1209600000   # 14일
     cookie-secure: false
@@ -45,4 +45,4 @@ logging:
       hibernate:
         SQL: DEBUG
         orm.jdbc.bind: TRACE
-    com.myrecord: DEBUG
+    com.wenotes: DEBUG

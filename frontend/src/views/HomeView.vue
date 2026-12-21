@@ -327,7 +327,7 @@ onMounted(async () => {
 <template>
   <div class="mx-auto max-w-[1200px] px-4">
     <header class="flex items-center justify-between border-b border-gray-200 bg-white py-4">
-      <h1 class="text-[1.4rem] text-slate-700">Record</h1>
+      <h1 class="text-[1.4rem] text-slate-700">We Notes</h1>
       <div class="flex items-center gap-3">
         <span class="font-medium text-gray-800">{{ authStore.username }}</span>
         <span class="rounded-xl bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-500">

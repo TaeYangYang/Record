@@ -21,4 +21,4 @@ security:
 logging:
   level:
     org.hibernate.SQL: WARN
-    com.myrecord: INFO
+    com.wenotes: INFO

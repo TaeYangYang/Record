@@ -1,8 +1,8 @@
-# RECORD
+# WE NOTES
 
 ## 개인 메모 · 진행상태 관리 서비스
 
-메모를 등록하고 `할 일 / 진행 중 / 완료` 상태로 진행 상황을 관리하는 개인용 웹 애플리케이션
+메모를 프로젝트(카테고리)별로 등록하고 `할 일 / 진행 중 / 완료` 상태로 진행 상황을 관리하는 개인용 웹 애플리케이션
 
 ---
 
@@ -26,8 +26,13 @@
   - Tailwind CSS 3.4
 
 - DB
-  - H2 DB (In-Memory)
-  - Redis — 리프레시 토큰(RTR) 저장소
+  - 로컬(기본 프로필) : H2 DB (In-Memory, `ddl-auto: create-drop`)
+  - 운영(`prod` 프로필) : MariaDB 11 (`ddl-auto: update`)
+  - Redis 7 — 리프레시 토큰(RTR) 저장소
+
+- 배포
+  - Docker Compose (backend · frontend(nginx) · mariadb · redis)
+  - GitHub Actions — `master` 푸시 시 오라클 서버에 SSH로 자동 배포
 
 - 빌드
   - Backend : Gradle 9.5.1 (Wrapper)
@@ -35,6 +40,7 @@
 
 - 테스트
   - JUnit 5, MockK, spring-security-test
+  - embedded-redis — 실제 Redis 없이 `gradlew test` 실행 가능
 
 ---
 
@@ -45,13 +51,13 @@
 
 - Redis (최초 1회, 이후 계속 떠 있으면 됨)
 ```
-$ docker run -d --name record-redis -p 6379:6379 redis:7-alpine
+$ docker run -d --name we-notes-redis -p 6379:6379 redis:7-alpine
 ```
 
 - 백엔드
 ```
 $ ./gradlew clean build
-$ java -jar build/libs/record-0.0.1-SNAPSHOT.jar
+$ java -jar build/libs/we-notes-0.0.1-SNAPSHOT.jar
 ```
   - `http://localhost:8080` 에서 실행
 
@@ -63,20 +69,42 @@ $ npm run dev
 ```
   - `http://localhost:5173` 에서 실행 (`/api` 요청은 8080 백엔드로 프록시)
 
-- 기본 계정 (앱 최초 기동 시 자동 생성)
+- 기본 계정 (로컬 기본 프로필에서 앱 기동 시 자동 생성, `prod` 프로필에서는 생성되지 않음)
   - `admin` / `admin123` (ADMIN)
   - `user` / `user123` (USER) — 샘플 메모 3건 포함
+
+- Docker Compose (운영 구성)
+```
+$ cp .env.example .env    # JWT_SECRET, DB_PASSWORD, DB_ROOT_PASSWORD 값 입력
+$ docker compose up -d --build
+```
+  - `http://localhost` (80) 에서 실행. backend(8080)는 호스트에 노출하지 않고 frontend nginx가 `/api`를 내부 프록시
+  - backend는 `SPRING_PROFILES_ACTIVE=prod`로 기동되어 MariaDB를 사용
+
+- 환경변수
+
+| 이름 | 용도 | 비고 |
+|---|---|---|
+| `JWT_SECRET` | JWT 서명 키 (HS256, 32바이트 이상) | 미설정 시 로컬은 기본값 사용, 운영은 반드시 설정 |
+| `DB_PASSWORD` | MariaDB 애플리케이션 계정 비밀번호 | Compose 필수 |
+| `DB_ROOT_PASSWORD` | MariaDB root 비밀번호 | Compose 필수 |
+| `REDIS_HOST` / `REDIS_PORT` | Redis 접속 정보 | 기본값 `localhost` / `6379` |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` | MariaDB 접속 정보 (`prod`) | Compose에서 지정 |
 
 ---
 
 ### 주요 기능
 
 - 사용자 인증
-  - 회원가입 / 로그인 (JWT 발급)
+  - 회원가입 / 로그인 / 로그아웃 (JWT 발급)
+  - Access Token 만료 시 Refresh Token으로 자동 재발급
+- 프로젝트(카테고리) 관리
+  - 프로젝트 등록 · 조회 · 수정(이름 · 색상) · 삭제
+  - 프로젝트 삭제 시 소속 메모는 삭제하지 않고 미분류로 전환
 - 메모 관리
   - 메모 등록 · 조회 · 수정 · 삭제
   - 진행상태 변경 (할 일 / 진행 중 / 완료)
-  - 상태 필터 및 제목·내용 키워드 검색
+  - 상태 · 프로젝트 · 미분류 필터 및 제목·내용 키워드 검색
   - 상태별 개수 요약(대시보드 타일)
 - 진행 기록
   - 메모별 진행 상황을 시간순 타임라인으로 기록·조회
@@ -94,13 +122,14 @@ $ npm run dev
 - 비밀번호는 `BCryptPasswordEncoder`로 단방향 암호화
 
 ### 도메인 구조
-- `com.myrecord.domain` 하위를 **도메인 단위(`user`, `memo`)로 분리**하여 관리 용이성 확보
+- `com.wenotes.domain` 하위를 **도메인 단위(`user`, `project`, `memo`)로 분리**하여 관리 용이성 확보
 - 모든 엔티티는 공통 필드(생성일시·수정일시)를 정의한 `BaseEntity`를 상속
 
 ### 데이터 접근
 - 단순 조회는 Spring Data JPA **파생 쿼리 메서드**로 처리
-- 동적 조건(상태 필터 + 키워드 검색)은 **QueryDSL** 커스텀 리포지토리(`MemoRepositoryImpl.search`)로 구현
-- 메모 조회·수정은 항상 `userId` 소유권 조건을 함께 걸어 **본인 데이터만 접근** 가능하도록 보장
+- 동적 조건(상태 · 프로젝트 · 미분류 필터 + 키워드 검색)은 **QueryDSL** 커스텀 리포지토리(`MemoRepositoryImpl.search`)로 구현
+- 메모 · 프로젝트 조회·수정은 항상 사용자 소유권 조건을 함께 걸어 **본인 데이터만 접근** 가능하도록 보장
+- 프로젝트명은 사용자별로 유일(`uk_projects_user_name`)
 
 ### 진행상태 관리
 - 상태는 `MemoStatus` **enum(TODO / IN_PROGRESS / DONE)** 으로 관리 → 상태 추가 시 enum과 프론트 옵션만 확장
@@ -115,26 +144,38 @@ $ npm run dev
 - **Pinia**로 인증 상태 관리, **Axios 인터셉터**로 JWT 자동 첨부 및 401 처리
 - 스타일링은 **Tailwind CSS 유틸리티 클래스**로 구성
 
+### 인프라 / 배포
+- frontend 컨테이너의 **nginx가 정적 파일 서빙 + `/api` 리버스 프록시** 담당, backend 8080은 Docker 내부 네트워크에만 노출
+- nginx **요청 제한** — API는 IP당 초당 10회(버스트 20), 정적/SPA는 초당 20회(버스트 40), IP당 동시 연결 30개, 초과 시 429
+- GitHub Actions(`.github/workflows/deploy.yml`) — `master` 푸시 또는 수동 실행 시 서버에 SSH 접속 → `git reset --hard origin/master` → `docker compose up -d --build`
+  - 접속 정보는 저장소 시크릿(`DEPLOY_HOST` / `DEPLOY_USER` / `DEPLOY_SSH_KEY`)으로 관리
+  - 서버에는 추적되지 않는 `.env`, `compose.override.yaml`이 있어야 함
+
 ---
 
 ### 프로젝트 구조 (간략)
 
 ```
-RECORD
-├─ src/main/kotlin/com/myrecord
+WE-NOTES
+├─ src/main/kotlin/com/wenotes
 │  ├─ common          # BaseEntity, 공통 응답, 예외 처리
 │  ├─ config          # Security, Web(CORS), QueryDSL 설정
 │  ├─ security        # JWT 토큰/필터, RefreshTokenService(Redis 기반 RTR)
 │  └─ domain
 │     ├─ user         # 회원가입 · 로그인
+│     ├─ project      # 프로젝트(카테고리)
 │     └─ memo         # 메모 · 진행상태 (controller / service / repository / dto / entity)
-├─ src/test/kotlin    # 단위 테스트 (JUnit5 + MockK)
-└─ frontend
-   └─ src
-      ├─ api          # axios 인스턴스 및 API 모듈
-      ├─ stores       # Pinia (auth)
-      ├─ router
-      └─ views        # LoginView, HomeView
+├─ src/main/resources # application.yaml(로컬), application-prod.yaml(운영)
+├─ src/test/kotlin    # 단위 · 통합 테스트 (JUnit5 + MockK)
+├─ frontend
+│  ├─ nginx.conf      # 정적 서빙 · /api 프록시 · 요청 제한
+│  └─ src
+│     ├─ api          # axios 인스턴스 및 API 모듈 (auth, memo, project)
+│     ├─ stores       # Pinia (auth)
+│     ├─ router
+│     └─ views        # LoginView, SignupView, HomeView
+├─ compose.yaml       # backend · frontend · mariadb · redis
+└─ .github/workflows  # 자동 배포
 ```
 
 ---
