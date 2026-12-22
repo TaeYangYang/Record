@@ -1,7 +1,6 @@
 import api from './index'
 
 export type MemoStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
-export type MemoSize = 'SMALL' | 'MEDIUM' | 'LARGE'
 
 // 프로젝트 필터: 프로젝트 id 또는 'unassigned'(미분류)
 export type MemoProjectFilter = number | 'unassigned'
@@ -18,7 +17,8 @@ export interface Memo {
   projectName: string | null
   projectColor: string | null
   sortOrder: number | null
-  size: MemoSize
+  noteWidth: number | null
+  noteHeight: number | null
   createdAt: string
   updatedAt: string
 }
@@ -93,8 +93,8 @@ export const memoApi = {
     return res.data.data!
   },
 
-  async changeSize(id: number, size: MemoSize): Promise<Memo> {
-    const response = await api.patch<ApiResponse<Memo>>(`/memos/${id}/size`, { size })
+  async changeSize(id: number, width: number, height: number): Promise<Memo> {
+    const response = await api.patch<ApiResponse<Memo>>(`/memos/${id}/size`, { width, height })
     return response.data.data
   },
 

@@ -144,7 +144,7 @@ class MemoService(
     @Transactional
     fun changeSize(user: User, id: Long, request: MemoSizeUpdateRequest): MemoResponse {
         findOwnedMemo(user, id)
-        memoRepository.updateSize(id, user.id, request.size!!)
+        memoRepository.updateSize(id, user.id, request.width!!, request.height!!)
         return MemoResponse.from(findOwnedMemo(user, id))
     }
 

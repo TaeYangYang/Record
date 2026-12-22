@@ -1,7 +1,6 @@
 package com.wenotes.domain.memo.dto
 
 import com.wenotes.domain.memo.Memo
-import com.wenotes.domain.memo.MemoSize
 import com.wenotes.domain.memo.MemoStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -18,7 +17,8 @@ data class MemoResponse(
     val projectName: String?,
     val projectColor: String?,
     val sortOrder: Long?,
-    val size: MemoSize,
+    val noteWidth: Int?,
+    val noteHeight: Int?,
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime
 ) {
@@ -35,7 +35,8 @@ data class MemoResponse(
             projectName = memo.project?.name,
             projectColor = memo.project?.color,
             sortOrder = memo.sortOrder,
-            size = memo.size ?: MemoSize.MEDIUM,
+            noteWidth = memo.noteWidth,
+            noteHeight = memo.noteHeight,
             createdAt = memo.createdAt,
             updatedAt = memo.updatedAt
         )

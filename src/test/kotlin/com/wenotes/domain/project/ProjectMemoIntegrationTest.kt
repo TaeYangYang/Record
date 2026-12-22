@@ -331,18 +331,26 @@ class ProjectMemoIntegrationTest {
 
         val before = mockMvc.get("/api/memos/$memoId") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
-        }.andExpect { jsonPath("$.data.size") { value("MEDIUM") } }.andReturn()
+        }.andExpect { jsonPath("$.data.noteWidth") { doesNotExist() } }.andReturn()
         val beforeUpdatedAt = objectMapper.readTree(before.response.contentAsString).at("/data/updatedAt").asText()
 
         mockMvc.patch("/api/memos/$memoId/size") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
             contentType = MediaType.APPLICATION_JSON
-            content = """{"size":"LARGE"}"""
+            content = """{"width":420,"height":320}"""
         }.andExpect {
             status { isOk() }
-            jsonPath("$.data.size") { value("LARGE") }
+            jsonPath("$.data.noteWidth") { value(420) }
+            jsonPath("$.data.noteHeight") { value(320) }
             jsonPath("$.data.updatedAt") { value(beforeUpdatedAt) }
         }
+
+        // 허용 범위를 벗어난 크기는 거부
+        mockMvc.patch("/api/memos/$memoId/size") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"width":50,"height":320}"""
+        }.andExpect { status { isBadRequest() } }
 
         mockMvc.delete("/api/memos/$memoId/progresses/$progressId") {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")

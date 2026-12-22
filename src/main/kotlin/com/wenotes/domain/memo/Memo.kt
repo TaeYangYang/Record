@@ -37,10 +37,13 @@ class Memo(
     @Column
     var sortOrder: Long? = null,
 
-    // 포스트잇 보기에서의 크기. 기존 메모는 null이며 보통(MEDIUM)으로 취급한다.
-    @Enumerated(EnumType.STRING)
-    @Column(length = 10)
-    var size: MemoSize? = null
+    // 포스트잇 보기에서 모서리를 끌어 정한 크기(px). null이면 기본 크기로 표시한다.
+    // (이전 버전에서 만들어진 size 컬럼은 더 이상 쓰지 않는다)
+    @Column
+    var noteWidth: Int? = null,
+
+    @Column
+    var noteHeight: Int? = null
 ) : BaseEntity() {
 
     @Id
@@ -67,8 +70,6 @@ class Memo(
         this.status = status
     }
 }
-
-enum class MemoSize { SMALL, MEDIUM, LARGE }
 
 enum class MemoStatus(val label: String) {
     TODO("할 일"),

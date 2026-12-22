@@ -5,7 +5,7 @@ import { canInstall, promptInstall } from '@/pwa'
 import MemoEditor from '@/components/MemoEditor.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress, type MemoSize } from '@/api/memo'
+import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress } from '@/api/memo'
 import { projectApi, type Project } from '@/api/project'
 
 const router = useRouter()
@@ -401,36 +401,74 @@ async function submitProgress(memo: Memo) {
   }
 }
 
-// 포스트잇 크기 (작게/보통/크게)
-const SIZE_OPTIONS: { value: MemoSize; label: string; title: string }[] = [
-  { value: 'SMALL', label: 'S', title: '작게' },
-  { value: 'MEDIUM', label: 'M', title: '보통' },
-  { value: 'LARGE', label: 'L', title: '크게' }
-]
+// 포스트잇 크기: 오른쪽 아래 모서리를 끌어 조절하고, 손을 떼면 서버에 저장
+const NOTE_MIN_W = 180
+const NOTE_MIN_H = 170
+const NOTE_MAX = 1200
+const NOTE_DEFAULT_W = 280
 
-function noteSizeClass(size: MemoSize): string {
-  if (size === 'SMALL') return 'min-h-[150px]'
-  if (size === 'LARGE') return 'min-h-[300px] sm:col-span-2'
-  return 'min-h-[210px]'
+// 진행 기록을 펼치거나 수정 중일 때는 내용이 잘리지 않게 높이를 고정하지 않는다
+function isNoteOpen(memo: Memo): boolean {
+  return expandedId.value === memo.id || editingId.value === memo.id
+}
+
+function noteStyle(memo: Memo): Record<string, string> {
+  const style: Record<string, string> = {
+    backgroundColor: noteColor(memo.projectColor),
+    width: (memo.noteWidth ?? NOTE_DEFAULT_W) + 'px'
+  }
+  if (memo.noteHeight && !isNoteOpen(memo)) style.height = memo.noteHeight + 'px'
+  return style
 }
 
 function contentClamp(memo: Memo): string {
-  if (viewMode.value !== 'board' || expandedId.value === memo.id) return ''
-  if (memo.size === 'SMALL') return 'line-clamp-3'
-  if (memo.size === 'LARGE') return 'line-clamp-[14]'
+  if (viewMode.value !== 'board' || isNoteOpen(memo)) return ''
+  // 높이를 직접 정한 포스트잇은 넘치는 내용을 스크롤로 보여준다
+  if (memo.noteHeight) return 'min-h-0 flex-1 overflow-y-auto'
   return 'line-clamp-6'
 }
 
-async function changeSize(memo: Memo, size: MemoSize) {
-  if (memo.size === size) return
-  const prev = memo.size
-  memo.size = size
-  try {
-    await memoApi.changeSize(memo.id, size)
-  } catch (e: any) {
-    memo.size = prev
-    errorMessage.value = e.response?.data?.message ?? '크기 변경 실패'
+const resizingId = ref<number | null>(null)
+
+function startResize(memo: Memo, event: PointerEvent) {
+  const handle = event.currentTarget as HTMLElement
+  const note = handle.closest('article') as HTMLElement | null
+  if (!note) return
+  event.preventDefault()
+  const startX = event.clientX
+  const startY = event.clientY
+  const startW = note.offsetWidth
+  const startH = note.offsetHeight
+  const prevW = memo.noteWidth
+  const prevH = memo.noteHeight
+  // 화면(목록 영역) 폭보다 넓어지지 않게 제한
+  const container = note.parentElement
+  const maxW = Math.min(NOTE_MAX, container ? container.clientWidth : NOTE_MAX)
+  resizingId.value = memo.id
+  handle.setPointerCapture(event.pointerId)
+
+  const onMove = (e: PointerEvent) => {
+    memo.noteWidth = Math.round(Math.min(maxW, Math.max(NOTE_MIN_W, startW + e.clientX - startX)))
+    memo.noteHeight = Math.round(Math.min(NOTE_MAX, Math.max(NOTE_MIN_H, startH + e.clientY - startY)))
   }
+  const onUp = async () => {
+    handle.removeEventListener('pointermove', onMove)
+    handle.removeEventListener('pointerup', onUp)
+    handle.removeEventListener('pointercancel', onUp)
+    resizingId.value = null
+    if (memo.noteWidth === prevW && memo.noteHeight === prevH) return
+    if (memo.noteWidth == null || memo.noteHeight == null) return
+    try {
+      await memoApi.changeSize(memo.id, memo.noteWidth, memo.noteHeight)
+    } catch (e: any) {
+      memo.noteWidth = prevW
+      memo.noteHeight = prevH
+      errorMessage.value = e.response?.data?.message ?? '크기 변경 실패'
+    }
+  }
+  handle.addEventListener('pointermove', onMove)
+  handle.addEventListener('pointerup', onUp)
+  handle.addEventListener('pointercancel', onUp)
 }
 
 // 진행 기록 수정/삭제
@@ -800,17 +838,22 @@ onMounted(async () => {
         :disabled="sortMode !== 'manual'"
         :animation="180"
         ghost-class="opacity-40"
-        :class="viewMode === 'board' ? 'grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'flex flex-col gap-3'"
+        :class="viewMode === 'board' ? 'flex flex-wrap items-start gap-5' : 'flex flex-col gap-3'"
         @end="onReorder"
       >
         <template #item="{ element: memo, index }">
           <article
             :class="
               viewMode === 'board'
-                ? ['flex flex-col rounded-md px-4 pb-3 pt-2 shadow-[0_6px_14px_rgba(85,120,50,0.14)] transition-transform hover:rotate-0', noteSizeClass(memo.size), editingId === memo.id ? 'rotate-0' : noteTilt(index)]
+                ? [
+                    'relative flex max-w-full flex-col rounded-md px-4 pb-3 pt-2 shadow-[0_6px_14px_rgba(85,120,50,0.14)] hover:rotate-0',
+                    memo.noteHeight ? '' : 'min-h-[210px]',
+                    resizingId === memo.id ? 'rotate-0 select-none' : 'transition-transform',
+                    editingId === memo.id ? 'rotate-0' : noteTilt(index)
+                  ]
                 : ['rounded-2xl border border-l-4 border-leaf-100 bg-white px-5 py-4 shadow-[0_1px_3px_rgba(85,120,50,0.06)]', cardBorderClass(memo.status)]
             "
-            :style="viewMode === 'board' ? { backgroundColor: noteColor(memo.projectColor) } : undefined"
+            :style="viewMode === 'board' ? noteStyle(memo) : undefined"
           >
             <div class="mb-2 flex flex-wrap items-center gap-2.5">
               <button
@@ -846,19 +889,6 @@ onMounted(async () => {
               >
                 {{ memo.title }}
               </h3>
-              <div v-if="viewMode === 'board'" class="ml-auto flex overflow-hidden rounded border border-black/10 bg-white/60 text-[0.65rem]">
-                <button
-                  v-for="opt in SIZE_OPTIONS"
-                  :key="opt.value"
-                  type="button"
-                  class="px-1.5 py-0.5"
-                  :class="memo.size === opt.value ? 'bg-leaf-300 font-semibold text-leaf-900' : 'text-gray-500 hover:bg-white'"
-                  :title="'포스트잇 ' + opt.title"
-                  @click="changeSize(memo, opt.value)"
-                >
-                  {{ opt.label }}
-                </button>
-              </div>
             </div>
             <!-- 수정: 해당 메모 카드 안에서 바로 수정 -->
             <MemoEditor
@@ -968,6 +998,18 @@ onMounted(async () => {
                 </li>
               </ul>
             </div>
+            <!-- 오른쪽 아래 모서리를 끌어 포스트잇 크기 조절 -->
+            <span
+              v-if="viewMode === 'board' && !isNoteOpen(memo)"
+              class="absolute bottom-0 right-0 flex h-5 w-5 cursor-se-resize touch-none items-end justify-end p-0.5 text-black/25 hover:text-leaf-800"
+              title="끌어서 크기 조절"
+              aria-label="끌어서 크기 조절"
+              @pointerdown="startResize(memo, $event)"
+            >
+              <svg viewBox="0 0 10 10" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+                <path d="M9 3 3 9M9 6 6 9" />
+              </svg>
+            </span>
           </article>
         </template>
       </draggable>
