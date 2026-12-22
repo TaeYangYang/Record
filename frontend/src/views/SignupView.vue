@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useCapsLock } from '@/composables/useCapsLock'
+import CapsLockNotice from '@/components/CapsLockNotice.vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -37,6 +39,8 @@ async function handleSignup() {
     loading.value = false
   }
 }
+
+const { capsLockOn } = useCapsLock()
 </script>
 
 <template>
@@ -76,6 +80,7 @@ async function handleSignup() {
             autocomplete="new-password"
             class="rounded-lg border border-leaf-200 px-3 py-2.5 text-base transition-colors focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           />
+          <CapsLockNotice :show="capsLockOn" />
         </div>
         <div class="mb-5 flex flex-col gap-1">
           <label for="email" class="text-sm font-medium text-gray-600">이메일 (선택)</label>

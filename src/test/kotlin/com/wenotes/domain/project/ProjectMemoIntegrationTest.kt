@@ -296,4 +296,59 @@ class ProjectMemoIntegrationTest {
             header(HttpHeaders.AUTHORIZATION, "Bearer $token")
         }.andExpect { jsonPath("$.data[0].id") { value(fourth) } }
     }
+
+    @Test
+    fun `진행 기록 수정 삭제와 메모 크기 변경, 다른 사용자는 접근 불가`() {
+        val token = signup("progressuser")
+        val other = signup("progressother")
+        val memoId = createMemo(token, "진행 메모", null)
+
+        val added = mockMvc.post("/api/memos/$memoId/progresses") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("content" to "초안 작성"))
+        }.andExpect { status { isOk() } }.andReturn()
+        val progressId = objectMapper.readTree(added.response.contentAsString).at("/data/id").asLong()
+        // 새로 쓴 기록은 작성일=수정일이어야 화면에 "(수정됨)"이 붙지 않음
+        val addedJson = objectMapper.readTree(added.response.contentAsString).at("/data")
+        kotlin.test.assertEquals(addedJson.get("createdAt").asText(), addedJson.get("updatedAt").asText())
+
+        mockMvc.put("/api/memos/$memoId/progresses/$progressId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("content" to "초안 작성 완료"))
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.content") { value("초안 작성 완료") }
+        }
+
+        // 다른 사용자는 남의 진행 기록을 수정할 수 없음
+        mockMvc.put("/api/memos/$memoId/progresses/$progressId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $other")
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(mapOf("content" to "해킹"))
+        }.andExpect { status { isNotFound() } }
+
+        val before = mockMvc.get("/api/memos/$memoId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data.size") { value("MEDIUM") } }.andReturn()
+        val beforeUpdatedAt = objectMapper.readTree(before.response.contentAsString).at("/data/updatedAt").asText()
+
+        mockMvc.patch("/api/memos/$memoId/size") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"size":"LARGE"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.size") { value("LARGE") }
+            jsonPath("$.data.updatedAt") { value(beforeUpdatedAt) }
+        }
+
+        mockMvc.delete("/api/memos/$memoId/progresses/$progressId") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { status { isOk() } }
+        mockMvc.get("/api/memos/$memoId/progresses") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        }.andExpect { jsonPath("$.data.length()") { value(0) } }
+    }
 }

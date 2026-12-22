@@ -1,6 +1,7 @@
 import api from './index'
 
 export type MemoStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
+export type MemoSize = 'SMALL' | 'MEDIUM' | 'LARGE'
 
 // 프로젝트 필터: 프로젝트 id 또는 'unassigned'(미분류)
 export type MemoProjectFilter = number | 'unassigned'
@@ -16,6 +17,8 @@ export interface Memo {
   projectId: number | null
   projectName: string | null
   projectColor: string | null
+  sortOrder: number | null
+  size: MemoSize
   createdAt: string
   updatedAt: string
 }
@@ -31,6 +34,7 @@ export interface MemoProgress {
   id: number
   content: string
   createdAt: string
+  updatedAt: string
 }
 
 export interface MemoPayload {
@@ -87,6 +91,20 @@ export const memoApi = {
   async aiDraft(text: string): Promise<MemoPayload> {
     const res = await api.post<ApiResponse<MemoPayload & { content: string }>>('/memos/ai-draft', { text }, { timeout: 90000 })
     return res.data.data!
+  },
+
+  async changeSize(id: number, size: MemoSize): Promise<Memo> {
+    const response = await api.patch<ApiResponse<Memo>>(`/memos/${id}/size`, { size })
+    return response.data.data
+  },
+
+  async updateProgress(memoId: number, progressId: number, content: string): Promise<MemoProgress> {
+    const response = await api.put<ApiResponse<MemoProgress>>(`/memos/${memoId}/progresses/${progressId}`, { content })
+    return response.data.data
+  },
+
+  async removeProgress(memoId: number, progressId: number): Promise<void> {
+    await api.delete(`/memos/${memoId}/progresses/${progressId}`)
   },
 
   async reorder(memoIds: number[]): Promise<void> {

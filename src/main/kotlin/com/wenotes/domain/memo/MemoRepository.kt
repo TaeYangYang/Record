@@ -17,6 +17,11 @@ interface MemoRepository : JpaRepository<Memo, Long>, MemoRepositoryCustom {
     @Query("update Memo m set m.sortOrder = :sortOrder where m.id = :id and m.user.id = :userId")
     fun updateSortOrder(id: Long, userId: Long, sortOrder: Long): Int
 
+    // 크기 변경도 내용 수정이 아니므로 벌크 업데이트로 처리해 수정일을 바꾸지 않는다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Memo m set m.size = :size where m.id = :id and m.user.id = :userId")
+    fun updateSize(id: Long, userId: Long, size: MemoSize): Int
+
     @Modifying(flushAutomatically = true)
     @Query("update Memo m set m.project = null where m.project.id = :projectId")
     fun clearProjectByProjectId(projectId: Long)

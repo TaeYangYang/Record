@@ -17,4 +17,8 @@ class MemoProgress(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0
+
+    fun updateContent(content: String) {
+        this.content = content
+    }
 }

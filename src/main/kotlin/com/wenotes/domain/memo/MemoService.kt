@@ -3,6 +3,8 @@ package com.wenotes.domain.memo
 import com.wenotes.domain.memo.dto.MemoCreateRequest
 import com.wenotes.domain.memo.dto.MemoOrderUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressCreateRequest
+import com.wenotes.domain.memo.dto.MemoProgressUpdateRequest
+import com.wenotes.domain.memo.dto.MemoSizeUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressResponse
 import com.wenotes.domain.memo.dto.MemoResponse
 import com.wenotes.domain.memo.dto.MemoStatusUpdateRequest
@@ -123,6 +125,32 @@ class MemoService(
         val progress = memoProgressRepository.save(MemoProgress(content = request.content, memo = memo))
         return MemoProgressResponse.from(progress)
     }
+
+    @Transactional
+    fun updateProgress(user: User, memoId: Long, progressId: Long, request: MemoProgressUpdateRequest): MemoProgressResponse {
+        findOwnedMemo(user, memoId)
+        val progress = findProgress(memoId, progressId)
+        progress.updateContent(request.content)
+        memoProgressRepository.flush()
+        return MemoProgressResponse.from(progress)
+    }
+
+    @Transactional
+    fun deleteProgress(user: User, memoId: Long, progressId: Long) {
+        findOwnedMemo(user, memoId)
+        memoProgressRepository.delete(findProgress(memoId, progressId))
+    }
+
+    @Transactional
+    fun changeSize(user: User, id: Long, request: MemoSizeUpdateRequest): MemoResponse {
+        findOwnedMemo(user, id)
+        memoRepository.updateSize(id, user.id, request.size!!)
+        return MemoResponse.from(findOwnedMemo(user, id))
+    }
+
+    private fun findProgress(memoId: Long, progressId: Long): MemoProgress =
+        memoProgressRepository.findByIdAndMemoId(progressId, memoId)
+            ?: throw NoSuchElementException("진행 기록을 찾을 수 없음")
 
     private fun findOwnedMemo(user: User, id: Long): Memo =
         memoRepository.findByIdAndUserId(id, user.id)

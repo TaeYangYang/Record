@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useCapsLock } from '@/composables/useCapsLock'
+import CapsLockNotice from '@/components/CapsLockNotice.vue'
 import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -42,6 +44,8 @@ async function handleSubmit() {
     loading.value = false
   }
 }
+
+const { capsLockOn } = useCapsLock()
 </script>
 
 <template>
@@ -67,6 +71,7 @@ async function handleSubmit() {
         <div class="mb-5 flex flex-col gap-1">
           <label for="newPasswordConfirm" class="text-sm font-medium text-gray-600">새 비밀번호 확인</label>
           <input id="newPasswordConfirm" v-model="newPasswordConfirm" type="password" autocomplete="new-password" :class="inputClass" />
+          <CapsLockNotice :show="capsLockOn" />
         </div>
         <p v-if="errorMessage" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-600">
           {{ errorMessage }}

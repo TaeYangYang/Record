@@ -2,9 +2,10 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import draggable from 'vuedraggable'
 import { canInstall, promptInstall } from '@/pwa'
+import MemoEditor from '@/components/MemoEditor.vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress } from '@/api/memo'
+import { memoApi, type Memo, type MemoStatus, type MemoSummary, type MemoProgress, type MemoSize } from '@/api/memo'
 import { projectApi, type Project } from '@/api/project'
 
 const router = useRouter()
@@ -28,6 +29,40 @@ const errorMessage = ref('')
 type ViewMode = 'list' | 'board'
 const viewMode = ref<ViewMode>(localStorage.getItem('memoViewMode') === 'board' ? 'board' : 'list')
 watch(viewMode, (mode) => localStorage.setItem('memoViewMode', mode))
+
+// 정렬 기준: 직접 정렬(끌어서 이동) / 등록일 / 마감일 / 진행상태 (브라우저에 기억)
+type SortMode = 'manual' | 'created' | 'due' | 'status'
+const SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: 'manual', label: '직접 정렬' },
+  { value: 'created', label: '등록일 최신순' },
+  { value: 'due', label: '마감일 빠른순' },
+  { value: 'status', label: '진행상태순' }
+]
+const savedSort = localStorage.getItem('memoSortMode')
+const sortMode = ref<SortMode>(SORT_OPTIONS.some((o) => o.value === savedSort) ? (savedSort as SortMode) : 'manual')
+watch(sortMode, (mode) => localStorage.setItem('memoSortMode', mode))
+
+const STATUS_RANK: Record<MemoStatus, number> = { TODO: 0, IN_PROGRESS: 1, DONE: 2 }
+
+// 직접 정렬일 때는 원본 배열을 그대로 넘겨 드래그 결과가 반영되게 하고, 그 외에는 정렬한 복사본을 보여준다(드래그 비활성)
+const displayMemos = computed<Memo[]>(() => {
+  if (sortMode.value === 'manual') return memos.value
+  const list = memos.value.slice()
+  if (sortMode.value === 'created') {
+    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+  } else if (sortMode.value === 'due') {
+    // 마감일 없는 메모는 뒤로
+    list.sort((a, b) => {
+      if (a.endDate && b.endDate) return a.endDate.localeCompare(b.endDate) || b.id - a.id
+      if (a.endDate) return -1
+      if (b.endDate) return 1
+      return b.createdAt.localeCompare(a.createdAt)
+    })
+  } else {
+    list.sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.createdAt.localeCompare(a.createdAt))
+  }
+  return list
+})
 
 const filterStatus = ref<MemoStatus | ''>('')
 const keyword = ref('')
@@ -221,7 +256,8 @@ function openEdit(memo: Memo) {
   form.startDate = memo.startDate ?? ''
   form.endDate = memo.endDate ?? ''
   form.projectId = memo.projectId
-  showForm.value = true
+  // 위쪽 새 메모 폼은 닫고, 해당 메모 카드 안에서 바로 수정
+  showForm.value = false
 }
 
 function closeForm() {
@@ -362,6 +398,74 @@ async function submitProgress(memo: Memo) {
     errorMessage.value = e.response?.data?.message ?? '진행 기록 추가 실패'
   } finally {
     progressSaving.value = false
+  }
+}
+
+// 포스트잇 크기 (작게/보통/크게)
+const SIZE_OPTIONS: { value: MemoSize; label: string; title: string }[] = [
+  { value: 'SMALL', label: 'S', title: '작게' },
+  { value: 'MEDIUM', label: 'M', title: '보통' },
+  { value: 'LARGE', label: 'L', title: '크게' }
+]
+
+function noteSizeClass(size: MemoSize): string {
+  if (size === 'SMALL') return 'min-h-[150px]'
+  if (size === 'LARGE') return 'min-h-[300px] sm:col-span-2'
+  return 'min-h-[210px]'
+}
+
+function contentClamp(memo: Memo): string {
+  if (viewMode.value !== 'board' || expandedId.value === memo.id) return ''
+  if (memo.size === 'SMALL') return 'line-clamp-3'
+  if (memo.size === 'LARGE') return 'line-clamp-[14]'
+  return 'line-clamp-6'
+}
+
+async function changeSize(memo: Memo, size: MemoSize) {
+  if (memo.size === size) return
+  const prev = memo.size
+  memo.size = size
+  try {
+    await memoApi.changeSize(memo.id, size)
+  } catch (e: any) {
+    memo.size = prev
+    errorMessage.value = e.response?.data?.message ?? '크기 변경 실패'
+  }
+}
+
+// 진행 기록 수정/삭제
+const editingProgressId = ref<number | null>(null)
+const editingProgressText = ref('')
+
+function startEditProgress(p: MemoProgress) {
+  editingProgressId.value = p.id
+  editingProgressText.value = p.content
+}
+
+async function saveProgress(memo: Memo, p: MemoProgress) {
+  const text = editingProgressText.value.trim()
+  if (!text) {
+    errorMessage.value = '진행 기록 내용을 입력해주세요'
+    return
+  }
+  errorMessage.value = ''
+  try {
+    await memoApi.updateProgress(memo.id, p.id, text)
+    editingProgressId.value = null
+    progressMap[memo.id] = await memoApi.listProgress(memo.id)
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '진행 기록 수정 실패'
+  }
+}
+
+async function removeProgress(memo: Memo, p: MemoProgress) {
+  if (!window.confirm('이 진행 기록을 삭제할까요?')) return
+  errorMessage.value = ''
+  try {
+    await memoApi.removeProgress(memo.id, p.id)
+    progressMap[memo.id] = await memoApi.listProgress(memo.id)
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message ?? '진행 기록 삭제 실패'
   }
 }
 
@@ -599,6 +703,14 @@ onMounted(async () => {
             ▦ 포스트잇
           </button>
         </div>
+        <select
+          v-model="sortMode"
+          class="rounded-lg border border-leaf-200 bg-white px-2.5 py-1.5 text-sm text-gray-700 focus:border-leaf-400 focus:outline-none"
+          aria-label="정렬 기준"
+          :title="sortMode === 'manual' ? '⠿ 손잡이를 끌어서 순서를 바꿀 수 있음' : '직접 정렬일 때만 끌어서 순서를 바꿀 수 있음'"
+        >
+          <option v-for="opt in SORT_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+        </select>
         <div class="flex gap-1.5">
           <button
             class="rounded-lg border px-3 py-1.5 text-sm"
@@ -648,8 +760,8 @@ onMounted(async () => {
       </p>
 
       <!-- 생성/수정 폼 -->
-      <section v-if="showForm" class="mb-6 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
-        <h2 class="mb-4 text-lg text-slate-700">{{ editingId === null ? '새 메모' : '메모 수정' }}</h2>
+      <section v-if="showForm && editingId === null" class="mb-6 rounded-2xl border border-leaf-100 bg-white shadow-[0_1px_3px_rgba(85,120,50,0.06)] p-5">
+        <h2 class="mb-4 text-lg text-slate-700">새 메모</h2>
         <!-- AI로 정리하기: 사용하지 않아 숨김 처리 (다시 쓰려면 아래 주석 해제 + 서버에 ANTHROPIC_API_KEY 설정)
         <div v-if="editingId === null" class="mb-4 rounded-xl border border-dashed border-leaf-300 bg-leaf-50 p-3">
           <label class="mb-1 block text-xs font-medium text-leaf-800">✨ AI로 정리하기</label>
@@ -673,77 +785,7 @@ onMounted(async () => {
           </div>
         </div>
         -->
-        <div class="mb-3.5 flex flex-col gap-1">
-          <label class="text-xs font-medium text-gray-600">제목</label>
-          <input
-            v-model="form.title"
-            type="text"
-            placeholder="제목"
-            maxlength="200"
-            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-          />
-        </div>
-        <div class="mb-3.5 flex flex-col gap-1">
-          <label class="text-xs font-medium text-gray-600">내용</label>
-          <textarea
-            v-model="form.content"
-            rows="4"
-            placeholder="내용을 입력해주세요"
-            class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-          ></textarea>
-        </div>
-        <div class="mb-3.5 flex flex-wrap gap-3">
-          <div class="flex min-w-[160px] flex-1 flex-col gap-1">
-            <label class="text-xs font-medium text-gray-600">진행상태</label>
-            <select
-              v-model="form.status"
-              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-            >
-              <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
-                {{ opt.label }}
-              </option>
-            </select>
-          </div>
-          <div class="flex min-w-[160px] flex-1 flex-col gap-1">
-            <label class="text-xs font-medium text-gray-600">프로젝트</label>
-            <select
-              v-model="form.projectId"
-              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-            >
-              <option :value="null">미분류</option>
-              <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
-          </div>
-        </div>
-        <div class="mb-3.5 flex gap-3">
-          <div class="flex flex-1 flex-col gap-1">
-            <label class="text-xs font-medium text-gray-600">시작일 (선택)</label>
-            <input
-              v-model="form.startDate"
-              type="date"
-              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-            />
-          </div>
-          <div class="flex flex-1 flex-col gap-1">
-            <label class="text-xs font-medium text-gray-600">종료일 (선택)</label>
-            <input
-              v-model="form.endDate"
-              type="date"
-              :min="form.startDate || undefined"
-              class="rounded-lg border border-leaf-200 px-3 py-2.5 text-[0.95rem] focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
-            />
-          </div>
-        </div>
-        <div class="flex justify-end gap-2">
-          <button class="rounded-lg bg-leaf-50 px-4 py-2 text-gray-600 hover:bg-leaf-100" @click="closeForm">취소</button>
-          <button
-            class="rounded-lg bg-leaf-300 transition-colors hover:bg-leaf-400 font-medium px-5 py-2 text-leaf-900 disabled:cursor-not-allowed disabled:opacity-70"
-            :disabled="saving"
-            @click="submitForm"
-          >
-            {{ saving ? '저장 중...' : '저장' }}
-          </button>
-        </div>
+        <MemoEditor :form="form" :projects="projects" :saving="saving" @save="submitForm" @cancel="closeForm" />
       </section>
 
       <!-- 목록 / 포스트잇 (⠿ 손잡이를 끌어 순서 이동) -->
@@ -752,9 +794,10 @@ onMounted(async () => {
         메모 없음. 새 메모를 추가해주세요
       </p>
       <draggable
-        v-model="memos"
+        :list="displayMemos"
         item-key="id"
         handle=".drag-handle"
+        :disabled="sortMode !== 'manual'"
         :animation="180"
         ghost-class="opacity-40"
         :class="viewMode === 'board' ? 'grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'flex flex-col gap-3'"
@@ -764,13 +807,14 @@ onMounted(async () => {
           <article
             :class="
               viewMode === 'board'
-                ? ['flex min-h-[210px] flex-col rounded-md px-4 pb-3 pt-2 shadow-[0_6px_14px_rgba(85,120,50,0.14)] transition-transform hover:rotate-0', noteTilt(index)]
+                ? ['flex flex-col rounded-md px-4 pb-3 pt-2 shadow-[0_6px_14px_rgba(85,120,50,0.14)] transition-transform hover:rotate-0', noteSizeClass(memo.size), editingId === memo.id ? 'rotate-0' : noteTilt(index)]
                 : ['rounded-2xl border border-l-4 border-leaf-100 bg-white px-5 py-4 shadow-[0_1px_3px_rgba(85,120,50,0.06)]', cardBorderClass(memo.status)]
             "
             :style="viewMode === 'board' ? { backgroundColor: noteColor(memo.projectColor) } : undefined"
           >
             <div class="mb-2 flex flex-wrap items-center gap-2.5">
               <button
+                v-if="sortMode === 'manual'"
                 type="button"
                 class="drag-handle cursor-grab touch-none select-none text-lg leading-none text-gray-400 hover:text-leaf-700 active:cursor-grabbing"
                 title="끌어서 순서 이동"
@@ -802,48 +846,73 @@ onMounted(async () => {
               >
                 {{ memo.title }}
               </h3>
-            </div>
-            <h3
-              v-if="viewMode === 'board'"
-              class="mb-1.5 break-words text-[1.05rem] font-semibold"
-              :class="memo.status === 'DONE' ? 'text-gray-400 line-through' : 'text-slate-700'"
-            >
-              {{ memo.title }}
-            </h3>
-            <p
-              v-if="memo.content"
-              class="mb-3 whitespace-pre-wrap break-words text-sm text-gray-600"
-              :class="viewMode === 'board' && expandedId !== memo.id ? 'line-clamp-6' : ''"
-            >{{ memo.content }}</p>
-            <p v-if="formatDateRange(memo)" class="mb-2 text-[0.78rem] text-gray-500">
-              {{ formatDateRange(memo) }}
-            </p>
-            <div
-              class="flex flex-wrap items-center justify-between gap-2"
-              :class="viewMode === 'board' ? 'mt-auto flex-col !items-start border-t border-black/5 pt-2' : ''"
-            >
-              <span class="text-[0.78rem] text-gray-400" :title="'작성 ' + formatDate(memo.createdAt)">{{ formatDate(memo.updatedAt) }}</span>
-              <div class="flex flex-wrap items-center gap-1">
-                <select
-                  :value="memo.status"
-                  class="rounded-lg border border-leaf-200 bg-white/80 px-2 py-1 text-xs"
-                  @change="changeStatus(memo, ($event.target as HTMLSelectElement).value as MemoStatus)"
-                >
-                  <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
-                    {{ opt.label }}
-                  </option>
-                </select>
+              <div v-if="viewMode === 'board'" class="ml-auto flex overflow-hidden rounded border border-black/10 bg-white/60 text-[0.65rem]">
                 <button
-                  class="rounded-lg px-2 py-1 text-xs"
-                  :class="expandedId === memo.id ? 'bg-leaf-200 text-leaf-900' : 'bg-white/70 text-gray-600 hover:bg-leaf-100'"
-                  @click="toggleProgress(memo)"
+                  v-for="opt in SIZE_OPTIONS"
+                  :key="opt.value"
+                  type="button"
+                  class="px-1.5 py-0.5"
+                  :class="memo.size === opt.value ? 'bg-leaf-300 font-semibold text-leaf-900' : 'text-gray-500 hover:bg-white'"
+                  :title="'포스트잇 ' + opt.title"
+                  @click="changeSize(memo, opt.value)"
                 >
-                  진행 기록
+                  {{ opt.label }}
                 </button>
-                <button class="rounded-lg bg-white/70 px-2 py-1 text-xs text-gray-600 hover:bg-leaf-100" @click="openEdit(memo)">수정</button>
-                <button class="rounded-lg bg-red-50 px-2 py-1 text-xs text-red-600" @click="removeMemo(memo)">삭제</button>
               </div>
             </div>
+            <!-- 수정: 해당 메모 카드 안에서 바로 수정 -->
+            <MemoEditor
+              v-if="editingId === memo.id"
+              class="mt-1"
+              :form="form"
+              :projects="projects"
+              :saving="saving"
+              @save="submitForm"
+              @cancel="closeForm"
+            />
+            <template v-else>
+              <h3
+                v-if="viewMode === 'board'"
+                class="mb-1.5 break-words text-[1.05rem] font-semibold"
+                :class="memo.status === 'DONE' ? 'text-gray-400 line-through' : 'text-slate-700'"
+              >
+                {{ memo.title }}
+              </h3>
+              <p
+                v-if="memo.content"
+                class="mb-3 whitespace-pre-wrap break-words text-sm text-gray-600"
+                :class="contentClamp(memo)"
+              >{{ memo.content }}</p>
+              <p v-if="formatDateRange(memo)" class="mb-2 text-[0.78rem] text-gray-500">
+                {{ formatDateRange(memo) }}
+              </p>
+              <div
+                class="flex flex-wrap items-center justify-between gap-2"
+                :class="viewMode === 'board' ? 'mt-auto flex-col !items-start border-t border-black/5 pt-2' : ''"
+              >
+                <span class="text-[0.78rem] text-gray-400" :title="'작성 ' + formatDate(memo.createdAt)">{{ formatDate(memo.updatedAt) }}</span>
+                <div class="flex flex-wrap items-center gap-1">
+                  <select
+                    :value="memo.status"
+                    class="rounded-lg border border-leaf-200 bg-white/80 px-2 py-1 text-xs"
+                    @change="changeStatus(memo, ($event.target as HTMLSelectElement).value as MemoStatus)"
+                  >
+                    <option v-for="opt in STATUS_OPTIONS" :key="opt.value" :value="opt.value">
+                      {{ opt.label }}
+                    </option>
+                  </select>
+                  <button
+                    class="rounded-lg px-2 py-1 text-xs"
+                    :class="expandedId === memo.id ? 'bg-leaf-200 text-leaf-900' : 'bg-white/70 text-gray-600 hover:bg-leaf-100'"
+                    @click="toggleProgress(memo)"
+                  >
+                    진행 기록
+                  </button>
+                  <button class="rounded-lg bg-white/70 px-2 py-1 text-xs text-gray-600 hover:bg-leaf-100" @click="openEdit(memo)">수정</button>
+                  <button class="rounded-lg bg-red-50 px-2 py-1 text-xs text-red-600" @click="removeMemo(memo)">삭제</button>
+                </div>
+              </div>
+            </template>
 
             <!-- 진행 기록 타임라인 -->
             <div v-if="expandedId === memo.id" class="mt-3 border-t border-black/5 pt-3">
@@ -872,11 +941,29 @@ onMounted(async () => {
                 아직 진행 기록 없음
               </p>
               <ul v-else class="flex flex-col gap-2">
-                <li v-for="p in progressMap[memo.id]" :key="p.id" class="flex gap-2.5">
+                <li v-for="p in progressMap[memo.id]" :key="p.id" class="group flex gap-2.5">
                   <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf-400"></span>
-                  <div>
-                    <p class="whitespace-pre-wrap text-sm text-gray-700">{{ p.content }}</p>
-                    <span class="text-[0.72rem] text-gray-400">{{ formatDate(p.createdAt) }}</span>
+                  <div v-if="editingProgressId === p.id" class="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <textarea
+                      v-model="editingProgressText"
+                      rows="2"
+                      maxlength="1000"
+                      class="resize-y rounded-lg border border-leaf-200 bg-white px-2.5 py-1.5 text-sm focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
+                    ></textarea>
+                    <div class="flex justify-end gap-1">
+                      <button type="button" class="rounded-lg bg-white/80 px-2 py-1 text-xs text-gray-600 hover:bg-leaf-100" @click="editingProgressId = null">취소</button>
+                      <button type="button" class="rounded-lg bg-leaf-300 px-2.5 py-1 text-xs font-medium text-leaf-900 hover:bg-leaf-400" @click="saveProgress(memo, p)">저장</button>
+                    </div>
+                  </div>
+                  <div v-else class="min-w-0 flex-1">
+                    <p class="whitespace-pre-wrap break-words text-sm text-gray-700">{{ p.content }}</p>
+                    <div class="flex items-center gap-2 text-[0.72rem] text-gray-400">
+                      <span :title="p.updatedAt !== p.createdAt ? '수정 ' + formatDate(p.updatedAt) : undefined">
+                        {{ formatDate(p.createdAt) }}{{ p.updatedAt !== p.createdAt ? ' (수정됨)' : '' }}
+                      </span>
+                      <button type="button" class="hover:text-leaf-700" @click="startEditProgress(p)">수정</button>
+                      <button type="button" class="hover:text-red-600" @click="removeProgress(memo, p)">삭제</button>
+                    </div>
                   </div>
                 </li>
               </ul>

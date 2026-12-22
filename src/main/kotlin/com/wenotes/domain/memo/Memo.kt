@@ -35,7 +35,12 @@ class Memo(
 
     // 사용자가 직접 정한 표시 순서(작을수록 앞). 한 번도 순서를 바꾸지 않은 메모는 null이며 수정일 역순으로 뒤에 놓인다.
     @Column
-    var sortOrder: Long? = null
+    var sortOrder: Long? = null,
+
+    // 포스트잇 보기에서의 크기. 기존 메모는 null이며 보통(MEDIUM)으로 취급한다.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    var size: MemoSize? = null
 ) : BaseEntity() {
 
     @Id
@@ -62,6 +67,8 @@ class Memo(
         this.status = status
     }
 }
+
+enum class MemoSize { SMALL, MEDIUM, LARGE }
 
 enum class MemoStatus(val label: String) {
     TODO("할 일"),

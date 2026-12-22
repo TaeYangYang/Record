@@ -4,6 +4,8 @@ import com.wenotes.common.response.ApiResponse
 import com.wenotes.domain.memo.dto.MemoCreateRequest
 import com.wenotes.domain.memo.dto.MemoOrderUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressCreateRequest
+import com.wenotes.domain.memo.dto.MemoProgressUpdateRequest
+import com.wenotes.domain.memo.dto.MemoSizeUpdateRequest
 import com.wenotes.domain.memo.dto.MemoProgressResponse
 import com.wenotes.domain.memo.dto.MemoResponse
 import com.wenotes.domain.memo.dto.MemoStatusUpdateRequest
@@ -95,4 +97,31 @@ class MemoController(private val memoService: MemoService) {
         @Valid @RequestBody request: MemoProgressCreateRequest
     ): ResponseEntity<ApiResponse<MemoProgressResponse>> =
         ResponseEntity.ok(ApiResponse.ok(memoService.addProgress(user, id, request), "진행 기록 추가됨"))
+
+    @PutMapping("/{id}/progresses/{progressId}")
+    fun updateProgress(
+        @AuthenticationPrincipal user: User,
+        @PathVariable id: Long,
+        @PathVariable progressId: Long,
+        @Valid @RequestBody request: MemoProgressUpdateRequest
+    ): ResponseEntity<ApiResponse<MemoProgressResponse>> =
+        ResponseEntity.ok(ApiResponse.ok(memoService.updateProgress(user, id, progressId, request), "진행 기록 수정됨"))
+
+    @DeleteMapping("/{id}/progresses/{progressId}")
+    fun deleteProgress(
+        @AuthenticationPrincipal user: User,
+        @PathVariable id: Long,
+        @PathVariable progressId: Long
+    ): ResponseEntity<ApiResponse<Nothing>> {
+        memoService.deleteProgress(user, id, progressId)
+        return ResponseEntity.ok(ApiResponse.ok<Nothing>(message = "진행 기록 삭제됨"))
+    }
+
+    @PatchMapping("/{id}/size")
+    fun changeSize(
+        @AuthenticationPrincipal user: User,
+        @PathVariable id: Long,
+        @Valid @RequestBody request: MemoSizeUpdateRequest
+    ): ResponseEntity<ApiResponse<MemoResponse>> =
+        ResponseEntity.ok(ApiResponse.ok(memoService.changeSize(user, id, request)))
 }
