@@ -31,9 +31,10 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('role')
   }
 
-  async function login(reqUsername: string, password: string, rememberUsername: boolean) {
-    const data = await authApi.login(reqUsername, password)
+  async function login(reqUsername: string, password: string, rememberUsername: boolean, keepLoggedIn = true) {
+    const data = await authApi.login(reqUsername, password, keepLoggedIn)
     setSession(data)
+    localStorage.setItem('keepLoggedIn', keepLoggedIn ? 'Y' : 'N')
     if (rememberUsername) {
       localStorage.setItem('savedUsername', reqUsername)
     } else {
@@ -91,6 +92,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // 로그인 상태 유지 체크박스의 마지막 선택(처음엔 유지)
+  function getKeepLoggedIn(): boolean {
+    return localStorage.getItem('keepLoggedIn') !== 'N'
+  }
+
   function getSavedUsername(): string {
     return localStorage.getItem('savedUsername') ?? ''
   }
@@ -109,6 +115,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession,
     refreshAccessToken,
     restoreSession,
-    getSavedUsername
+    getSavedUsername,
+    getKeepLoggedIn
   }
 })

@@ -66,9 +66,12 @@ class UserController(
     @PatchMapping("/password")
     fun changePassword(
         @AuthenticationPrincipal user: User,
-        @Valid @RequestBody request: PasswordChangeRequest
+        @Valid @RequestBody request: PasswordChangeRequest,
+        httpRequest: HttpServletRequest
     ): ResponseEntity<ApiResponse<AuthResponse>> {
-        val result = userService.changePassword(user, request)
+        // 비밀번호를 바꿔도 현재 기기의 "로그인 상태 유지" 선택은 그대로 이어간다
+        val persistent = userService.isPersistentSession(resolveRefreshToken(httpRequest))
+        val result = userService.changePassword(user, request, persistent)
         return withRefreshCookie(result)
     }
 
@@ -78,7 +81,8 @@ class UserController(
             .secure(cookieSecure)
             .sameSite("Lax")
             .path(REFRESH_COOKIE_PATH)
-            .maxAge(refreshTokenExpiration / 1000)
+            // 유지 안 함이면 maxAge를 주지 않아 브라우저를 닫으면 사라지는 세션 쿠키가 된다
+            .apply { if (result.persistent) maxAge(refreshTokenExpiration / 1000) }
             .build()
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, cookie.toString())

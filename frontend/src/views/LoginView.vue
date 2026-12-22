@@ -9,10 +9,12 @@ const authStore = useAuthStore()
 const username = ref('')
 const password = ref('')
 const rememberUsername = ref(false)
+const keepLoggedIn = ref(true)
 const errorMessage = ref('')
 const loading = ref(false)
 
 onMounted(() => {
+  keepLoggedIn.value = authStore.getKeepLoggedIn()
   const saved = authStore.getSavedUsername()
   if (saved) {
     username.value = saved
@@ -28,7 +30,7 @@ async function handleLogin() {
   loading.value = true
   errorMessage.value = ''
   try {
-    await authStore.login(username.value, password.value, rememberUsername.value)
+    await authStore.login(username.value, password.value, rememberUsername.value, keepLoggedIn.value)
     router.push({ name: 'home' })
   } catch (e: any) {
     errorMessage.value = e.response?.data?.message ?? '로그인 실패'
@@ -64,9 +66,15 @@ async function handleLogin() {
             class="rounded-lg border border-leaf-200 px-3 py-2.5 text-base transition-colors focus:border-leaf-400 focus:outline-none focus:ring-2 focus:ring-leaf-100"
           />
         </div>
-        <div class="mb-5 flex items-center gap-2 text-sm text-gray-600">
-          <input id="rememberUsername" v-model="rememberUsername" type="checkbox" class="cursor-pointer accent-leaf-500" />
-          <label for="rememberUsername" class="cursor-pointer">아이디 저장</label>
+        <div class="mb-5 flex items-center gap-4 text-sm text-gray-600">
+          <label for="keepLoggedIn" class="flex cursor-pointer items-center gap-2">
+            <input id="keepLoggedIn" v-model="keepLoggedIn" type="checkbox" class="cursor-pointer accent-leaf-500" />
+            로그인 상태 유지
+          </label>
+          <label for="rememberUsername" class="flex cursor-pointer items-center gap-2">
+            <input id="rememberUsername" v-model="rememberUsername" type="checkbox" class="cursor-pointer accent-leaf-500" />
+            아이디 저장
+          </label>
         </div>
         <p
           v-if="errorMessage"

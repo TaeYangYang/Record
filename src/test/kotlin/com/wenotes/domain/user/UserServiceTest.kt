@@ -5,6 +5,7 @@ import com.wenotes.domain.user.dto.PasswordChangeRequest
 import com.wenotes.domain.user.dto.SignupRequest
 import com.wenotes.security.JwtTokenProvider
 import com.wenotes.security.RefreshTokenService
+import com.wenotes.security.RotationResult
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -89,13 +90,15 @@ class UserServiceTest {
     @Test
     fun `리프레시 토큰으로 새 토큰 쌍 발급`() {
         val user = User(username = "user", password = "encoded")
-        every { refreshTokenService.rotate("old-refresh") } returns (user to "new-refresh")
+        every { refreshTokenService.rotate("old-refresh") } returns RotationResult(user, "new-refresh", false)
         every { jwtTokenProvider.generateToken("user") } returns "new-access"
 
         val result = userService.refresh("old-refresh")
 
         assertEquals("new-access", result.response.accessToken)
         assertEquals("new-refresh", result.refreshToken)
+        // 로그인 상태 유지 여부는 회전 후에도 그대로 이어짐
+        assertEquals(false, result.persistent)
     }
 
     @Test

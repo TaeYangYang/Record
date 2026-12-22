@@ -264,4 +264,25 @@ class UserControllerTest {
             content = """{"currentPassword":"wrong-pass","newPassword":"newpass1"}"""
         }.andExpect { status { isBadRequest() } }
     }
+
+    @Test
+    fun `로그인 상태 유지 여부에 따라 리프레시 쿠키 만료 설정이 달라짐`() {
+        val persistent = mockMvc.post("/api/auth/login") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(LoginRequest("user", "user123", rememberMe = true))
+        }.andReturn()
+        kotlin.test.assertTrue(persistent.response.getHeader(HttpHeaders.SET_COOKIE)!!.contains("Max-Age="))
+
+        val session = mockMvc.post("/api/auth/login") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(LoginRequest("user", "user123", rememberMe = false))
+        }.andReturn()
+        kotlin.test.assertFalse(session.response.getHeader(HttpHeaders.SET_COOKIE)!!.contains("Max-Age="))
+
+        // 유지 안 함으로 로그인한 세션은 토큰을 회전해도 계속 브라우저 세션 쿠키로 발급됨
+        val refreshed = mockMvc.post("/api/auth/refresh") {
+            cookie(session.response.getCookie("refreshToken")!!)
+        }.andExpect { status { isOk() } }.andReturn()
+        kotlin.test.assertFalse(refreshed.response.getHeader(HttpHeaders.SET_COOKIE)!!.contains("Max-Age="))
+    }
 }

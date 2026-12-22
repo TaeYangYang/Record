@@ -102,6 +102,7 @@ $ docker compose up -d --build
 - 사용자 인증
   - 회원가입 / 로그인 / 로그아웃 (JWT 발급)
   - Access Token 만료 시 Refresh Token으로 자동 재발급
+  - 로그인 상태 유지(기본 사용) — 체크하면 브라우저/앱을 닫았다 열어도 자동 로그인(30일 동안 미사용 시 만료), 해제하면 브라우저를 닫을 때 로그아웃
   - 로그인 후 비밀번호 변경 (변경 시 다른 기기의 로그인 해제)
 - 권한 관리
   - 사용자별 권한(USER / ADMIN), 관리자는 사용자 목록 조회 및 권한 변경 (본인 권한 변경 불가)
@@ -128,7 +129,7 @@ $ docker compose up -d --build
 
 ### 인증 / 보안
 - **JWT 기반 Stateless 인증** — Access Token(15분)은 서버가 세션 상태를 갖지 않아 다중 인스턴스 환경에 유리
-- **Refresh Token Rotation(RTR)** — Refresh Token(14일)은 Redis에 저장, 매 refresh마다 회전(재발급)하고 기존 토큰은 즉시 폐기. 이미 폐기된 토큰이 재사용되면 탈취로 간주해 해당 사용자의 나머지 활성 토큰도 모두 폐기(`RefreshTokenService`)
+- **Refresh Token Rotation(RTR)** — Refresh Token(30일, 사용할 때마다 연장)은 Redis에 저장, 매 refresh마다 회전(재발급)하고 기존 토큰은 즉시 폐기. 이미 폐기된 토큰이 재사용되면 탈취로 간주해 해당 사용자의 나머지 활성 토큰도 모두 폐기(`RefreshTokenService`)
 - Refresh Token은 `HttpOnly`+`SameSite=Lax` 쿠키로만 전달(JS에서 접근 불가), Access Token은 응답 바디로 전달해 프론트 메모리에만 보관
 - `JwtAuthenticationFilter`에서 Access Token을 검증하고 `SecurityContext`에 인증 정보를 주입
 - 비밀번호는 `BCryptPasswordEncoder`로 단방향 암호화

@@ -26,7 +26,7 @@ class UserService(
         if (!passwordEncoder.matches(request.password, user.password)) {
             throw BadCredentialsException("아이디 또는 비밀번호가 올바르지 않음")
         }
-        return issueTokens(user)
+        return issueTokens(user, request.rememberMe)
     }
 
     @Transactional
@@ -46,11 +46,12 @@ class UserService(
 
     // 리프레시 토큰은 Redis에 저장되어 Spring의 JPA 트랜잭션과 무관하게 즉시 반영됨(rollback 대상 아님)
     fun refresh(rawRefreshToken: String): AuthResult {
-        val (user, newRawRefreshToken) = refreshTokenService.rotate(rawRefreshToken)
+        val (user, newRawRefreshToken, persistent) = refreshTokenService.rotate(rawRefreshToken)
         val accessToken = jwtTokenProvider.generateToken(user.username)
         return AuthResult(
             response = AuthResponse(accessToken = accessToken, username = user.username, role = user.role.name),
-            refreshToken = newRawRefreshToken
+            refreshToken = newRawRefreshToken,
+            persistent = persistent
         )
     }
 
@@ -63,7 +64,7 @@ class UserService(
      * 현재 세션은 유지되도록 새 토큰 쌍을 발급한다.
      */
     @Transactional
-    fun changePassword(principal: User, request: PasswordChangeRequest): AuthResult {
+    fun changePassword(principal: User, request: PasswordChangeRequest, persistent: Boolean = true): AuthResult {
         val user = userRepository.findById(principal.id)
             .orElseThrow { NoSuchElementException("사용자를 찾을 수 없음") }
         if (!passwordEncoder.matches(request.currentPassword, user.password)) {
@@ -75,7 +76,7 @@ class UserService(
         user.updatePassword(passwordEncoder.encode(request.newPassword)!!)
         userRepository.save(user)
         refreshTokenService.revokeAllForUser(user.id)
-        return issueTokens(user)
+        return issueTokens(user, persistent)
     }
 
     fun getUser(username: String): User {
@@ -83,12 +84,16 @@ class UserService(
             ?: throw NoSuchElementException("사용자를 찾을 수 없음")
     }
 
-    private fun issueTokens(user: User): AuthResult {
+    fun isPersistentSession(rawRefreshToken: String?): Boolean =
+        rawRefreshToken?.let { refreshTokenService.isPersistent(it) } ?: true
+
+    private fun issueTokens(user: User, persistent: Boolean = true): AuthResult {
         val accessToken = jwtTokenProvider.generateToken(user.username)
-        val refreshToken = refreshTokenService.issue(user)
+        val refreshToken = refreshTokenService.issue(user, persistent)
         return AuthResult(
             response = AuthResponse(accessToken = accessToken, username = user.username, role = user.role.name),
-            refreshToken = refreshToken
+            refreshToken = refreshToken,
+            persistent = persistent
         )
     }
 }

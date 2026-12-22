@@ -44,7 +44,7 @@ security:
   jwt:
     secret: ${JWT_SECRET:we-notes-jwt-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm}
     access-token-expiration: 900000        # 15분
-    refresh-token-expiration: 1209600000   # 14일
+    refresh-token-expiration: 2592000000   # 30일 (사용할 때마다 새로 발급되어 연장됨)
     cookie-secure: false
 
 logging:

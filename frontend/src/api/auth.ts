@@ -13,8 +13,8 @@ interface ApiResponse<T> {
 }
 
 export const authApi = {
-  async login(username: string, password: string): Promise<AuthResponse> {
-    const response = await api.post<ApiResponse<AuthResponse>>('/auth/login', { username, password })
+  async login(username: string, password: string, rememberMe = true): Promise<AuthResponse> {
+    const response = await api.post<ApiResponse<AuthResponse>>('/auth/login', { username, password, rememberMe })
     return response.data.data!
   },
 

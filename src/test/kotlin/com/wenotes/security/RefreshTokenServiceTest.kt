@@ -112,4 +112,29 @@ class RefreshTokenServiceTest {
             service.rotate(raw)
         }
     }
+
+    @Test
+    fun `로그인 상태 유지 안 함은 회전 후에도 유지 안 함으로 이어짐`() {
+        val user = stubUser(3)
+        val raw = service.issue(user, persistent = false)
+
+        val result = service.rotate(raw)
+
+        assertEquals(false, result.persistent)
+        assertEquals(false, service.isPersistent(result.refreshToken))
+    }
+
+    @Test
+    fun `이전 형식으로 저장된 토큰은 로그인 상태 유지로 해석되어 계속 사용 가능`() {
+        val user = stubUser(4)
+        val raw = service.issue(user)
+        // 배포 전 형식("{userId}:{revoked}")으로 덮어써서 기존 로그인 사용자가 끊기지 않는지 확인
+        val key = redisTemplate.keys("refresh:token:*").first()
+        redisTemplate.opsForValue().set(key, "4:0", java.time.Duration.ofDays(1))
+
+        val result = service.rotate(raw)
+
+        assertEquals(true, result.persistent)
+        assertEquals(user, result.user)
+    }
 }
