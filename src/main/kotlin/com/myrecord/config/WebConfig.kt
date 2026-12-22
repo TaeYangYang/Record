@@ -9,7 +9,8 @@ class WebConfig : WebMvcConfigurer {
 
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/api/**")
-            .allowedOrigins("http://localhost:5173", "http://localhost:80", "http://localhost")
+            // 로컬 개발용 주소와 운영 도메인(HTTPS)을 함께 허용한다
+            .allowedOrigins("http://localhost:5173", "http://localhost:80", "http://localhost", "https://we-notes.duckdns.org")
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .allowedHeaders("*")
             .allowCredentials(true)
